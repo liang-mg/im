@@ -397,3 +397,11 @@ Sessionx.vim
 .idea
 dist/
 config/config.yaml
+
+# Local source sub-repos (each has its own independent .git)
+/open-im-server/
+/chat/
+/sdk-core/
+
+# WorkBuddy workspace data
+/.workbuddy/
