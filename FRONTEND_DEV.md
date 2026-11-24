@@ -23,19 +23,49 @@ label 显示它来自私有仓库 `openimsdk/openim-electron-enterprise`（404�
 - 关键依赖：`@openim/electron-client-sdk` + `@openim/wasm-client-sdk`（均 `3.8.3-patch.15.1`）。
 - 启动 / 构建脚本（package.json）：
 
-前置：本机已有 Node v22.22.2，但**未安装 pnpm**（需先 `npm i -g pnpm`，或改用 `npx pnpm`）。
+前置（2026-11-24 已完成）：
+- Node v22.22.2（WorkBuddy 内置，位于 C 盘用户目录）。
+- **pnpm 10.28.0 已装到 D 盘**全局目录 `D:\VScode\npm-global`（npm 全局 prefix 本就在 D 盘），
+  `which pnpm` → `/d/VScode/npm-global/pnpm`。版本与项目 `packageManager: pnpm@10.28.0` 精确匹配。
+- pnpm 包缓存仓库（store）已配置到 `D:\work\pnpm-store`（`pnpm config set store-dir`），不占 C 盘。
 
 ```bash
 cd /d/work/openim/im/electron-demo
-npm i -g pnpm               # 若无 pnpm
-pnpm install
-pnpm dev                    # Web 开发模式
-pnpm build                  # Web 构建
+pnpm install                # 已按 lockfile 装好（1067 个包）
+pnpm dev                    # Web + Electron 开发模式（见下方 ⚠️ 本机限制）
+pnpm build                  # Web 构建（已验证通过）
 pnpm build:win              # 打包 Windows 桌面端
 pnpm build:mac              # macOS
 pnpm build:linux            # Linux
 pnpm electron:smoke         # 桌面端冒烟测试
 ```
+
+### 2026-11-24 实测验证结果
+
+| 项目 | 结果 |
+|---|---|
+| `pnpm install --frozen-lockfile` | ✅ 20s，lockfile 命中缓存 |
+| `pnpm build` | ✅ 81s，`dist/` 36MB + `dist-electron/`（主进程/preload/i18n 全部产出） |
+| 静态托管 `dist/` | ✅ 首页 200（title=OpenCorp-Base）、openIM.wasm 35MB / sql-wasm / JS bundle 全部 200 |
+| Web 开发模式 | ✅ 见下方"本机可用启动方式" |
+
+### ⚠️ 本机 `pnpm dev` 直接跑会崩溃（环境限制，非代码问题）
+
+直接执行 `pnpm dev`：Vite 能正常启动（5173 端口），但 `vite-electron-plugin` 会连带拉起
+Electron 主进程，触发 `wmic.exe`——被本机 WorkBuddy 安全策略黑名单拦截，导致 Electron
+进程里 `app` 为 undefined、报 `Cannot read properties of undefined (reading 'isPackaged')`，
+把整个 dev 命令带挂。**换用没有该安全策略的普通终端，或把 wmic 加入白名单即可正常跑桌面模式。**
+
+本机可用的纯 Web 启动方式（跳过 Electron 自动启动，官方支持的环境变量）：
+
+```bash
+cd /d/work/openim/im/electron-demo
+VSCODE_DEBUG=1 pnpm dev      # 纯 Web，端口 7777（package.json debug.env 里配置）
+# 浏览器打开 http://127.0.0.1:7777/
+```
+
+已验证：7777 首页 200（React Refresh + Vite client 正常），`/src/main.tsx`、
+`/openIM.wasm`(35MB)、`/sql-wasm.wasm`、`/@vite/client` 全部 200。
 
 - 前端页面源码：`src/`（`pages/`、`components/`、`i18n/`、`config/`、`hooks/` 等）。
 - 打包配置：`electron-builder.json5`、`electron/`。
