@@ -402,6 +402,8 @@ config/config.yaml
 /open-im-server/
 /chat/
 /sdk-core/
+/electron-demo/
+/flutter-demo/
 
 # WorkBuddy workspace data
 /.workbuddy/
