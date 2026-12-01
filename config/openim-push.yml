@@ -49,10 +49,10 @@ fcm:
   filePath:   # File path is concatenated with the parameters passed in through - c(`mage` default pass in `config/`) and filePath.
   authURL:   #  Must start with https or http.
 jpush:
-  appKey:
-  masterSecret:
-  pushURL:
-  pushIntent:
+  appKey: 86d97beaee0829de7841265e
+  masterSecret: cca97e6b59052a7e8b506851
+  pushURL: https://api.jpush.cn/v3/push
+  pushIntent: ""
 
 # iOS system push sound and badge count
 iosPush:
