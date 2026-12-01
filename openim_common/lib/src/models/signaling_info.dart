@@ -127,7 +127,9 @@ class SignalingCertificate {
   SignalingCertificate.fromJson(Map<String, dynamic> json) {
     token = json['token'];
     roomID = json['roomID'];
-    liveURL = json['liveURL'];
+    // 服务端 GetTokenForVideoMeetingResp 返回的是 serverUrl，
+    // 旧字段名才是 liveURL；两个都兼容，避免 liveURL 为空导致通话一直停在“连接中”。
+    liveURL = json['liveURL'] ?? json['serverUrl'] ?? json['server_url'];
     busyLineUserIDList = json['busyLineUserIDList']?.cast<String>();
   }
 
@@ -170,7 +172,7 @@ class RoomCallingInfo {
     }
     roomID = json['roomID'] ?? invitation?.roomID;
     token = json['token'];
-    liveURL = json['liveURL'];
+    liveURL = json['liveURL'] ?? json['serverUrl'] ?? json['server_url'];
     groupID = json['groupID'];
   }
 

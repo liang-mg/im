@@ -14,12 +14,46 @@ class ChatSetupPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: TitleBar.back(),
+      appBar: TitleBar.back(title: StrRes.chatDetail),
       backgroundColor: Styles.c_F8F9FA,
       body: SingleChildScrollView(
         child: Obx(() => Column(
               children: [
                 _buildBaseInfoView(),
+                10.verticalSpace,
+                // 查找聊天内容
+                _buildItemView(
+                  text: StrRes.quicklyFindChatHistory,
+                  isTopRadius: true,
+                  isBottomRadius: true,
+                  showRightArrow: true,
+                  onTap: logic.findChatContent,
+                ),
+                10.verticalSpace,
+                // 消息免打扰 / 置顶聊天
+                _buildItemView(
+                  text: StrRes.messageNotDisturb,
+                  isTopRadius: true,
+                  showSwitchButton: true,
+                  switchOn: logic.isNotDisturb,
+                  onChanged: logic.switchNotDisturb,
+                ),
+                _buildItemView(
+                  text: StrRes.topChat,
+                  isBottomRadius: true,
+                  showSwitchButton: true,
+                  switchOn: logic.isPinned,
+                  onChanged: logic.switchPinned,
+                ),
+                10.verticalSpace,
+                // 清空聊天记录
+                _buildItemView(
+                  text: StrRes.clearChatHistory,
+                  isTopRadius: true,
+                  isBottomRadius: true,
+                  onTap: logic.clearChatHistory,
+                ),
+                40.verticalSpace,
               ],
             )),
       ),

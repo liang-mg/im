@@ -57,8 +57,17 @@ class _SingleRoomViewState extends SignalState<SingleRoomView> {
 
   @override
   Future<void> connect() async {
-    final url = certificate.liveURL!;
-    final token = certificate.token!;
+    final url = certificate.liveURL;
+    final token = certificate.token;
+    if (url == null || url.isEmpty || token == null || token.isEmpty) {
+      // 服务端字段对不上时 liveURL 会为空，原来这里直接 ! 会抛异常，
+      // 界面就一直停在“连接中”。这里明确报错，让上层关掉通话页并提示。
+      widget.onError?.call(
+        StateError('invalid LiveKit certificate: url=$url, token=${token?.isNotEmpty == true}'),
+        StackTrace.current,
+      );
+      return;
+    }
     final busyLineUsers = certificate.busyLineUserIDList ?? [];
     if (busyLineUsers.isNotEmpty) {
       widget.onBusyLine?.call();

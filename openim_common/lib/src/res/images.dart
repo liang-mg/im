@@ -43,6 +43,7 @@ class ImageRes {
   static const addFavorite = "$_dir/ic_add_favorite.webp";
   static const videoCallMsg = "$_dir/ic_video_call_msg.webp";
   static const voiceCallMsg = "$_dir/ic_voice_call_msg.webp";
+  static const voiceCallHand = "$_dir/ic_voice_call_hand.png";
   static const fileExcel = "$_dir/ic_file_excel.webp";
   static const filePdf = "$_dir/ic_file_pdf.webp";
   static const filePpt = "$_dir/ic_file_ppt.webp";

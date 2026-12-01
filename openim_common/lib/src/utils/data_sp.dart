@@ -20,6 +20,9 @@ class DataSp {
   static const _chatBackground = '%s_chatBackground_%s';
   static const _loginType = 'loginType';
   static const _meetingInProgress = '%_meetingInProgress';
+  static const _groupSavedToContacts = '%s_groupSavedToContacts_%s';
+  static const _groupShowMemberNickname = '%s_groupShowMemberNickname_%s';
+  static const _groupRemark = '%s_groupRemark_%s';
 
   DataSp._();
 
@@ -181,5 +184,40 @@ class DataSp {
 
   static Future<bool>? removeMeetingInProgress() {
     return SpUtil().remove(getKey(_meetingInProgress));
+  }
+
+  /// 群聊是否保存到通讯录
+  static Future<bool>? putGroupSavedToContacts(String groupID, bool saved) {
+    return SpUtil().putBool(getKey(_groupSavedToContacts, key2: groupID), saved);
+  }
+
+  static bool isGroupSavedToContacts(String groupID) {
+    return SpUtil().getBool(
+          getKey(_groupSavedToContacts, key2: groupID),
+          defValue: false,
+        ) ??
+        false;
+  }
+
+  /// 群聊是否显示群成员昵称
+  static Future<bool>? putGroupShowMemberNickname(String groupID, bool show) {
+    return SpUtil().putBool(getKey(_groupShowMemberNickname, key2: groupID), show);
+  }
+
+  static bool isGroupShowMemberNickname(String groupID) {
+    return SpUtil().getBool(
+          getKey(_groupShowMemberNickname, key2: groupID),
+          defValue: true,
+        ) ??
+        true;
+  }
+
+  /// 群聊备注（本地）
+  static Future<bool>? putGroupRemark(String groupID, String remark) {
+    return SpUtil().putString(getKey(_groupRemark, key2: groupID), remark);
+  }
+
+  static String? getGroupRemark(String groupID) {
+    return SpUtil().getString(getKey(_groupRemark, key2: groupID));
   }
 }

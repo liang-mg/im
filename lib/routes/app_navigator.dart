@@ -7,11 +7,26 @@ import '../pages/chat/group_setup/group_member_list/group_member_list_logic.dart
 import '../pages/contacts/add_by_search/add_by_search_logic.dart';
 import '../pages/contacts/group_profile_panel/group_profile_panel_logic.dart';
 import '../pages/contacts/select_contacts/select_contacts_logic.dart';
+import '../pages/location_picker/location_picker_page.dart';
 import '../pages/mine/edit_my_info/edit_my_info_logic.dart';
 import 'app_pages.dart';
 
 class AppNavigator {
   AppNavigator._();
+
+  /// 地图选点，返回 null 表示取消
+  static Future<LocationPoint?> startLocationPicker({
+    double? latitude,
+    double? longitude,
+  }) {
+    final future = Get.to<LocationPoint>(
+      () => LocationPickerPage(
+        initLatitude: latitude,
+        initLongitude: longitude,
+      ),
+    );
+    return future ?? Future.value(null);
+  }
 
   static void startLogin() {
     Get.offAllNamed(AppRoutes.login);
@@ -161,6 +176,13 @@ class AppNavigator {
     required ConversationInfo conversationInfo,
   }) =>
       Get.toNamed(AppRoutes.chatSetup, arguments: {
+        'conversationInfo': conversationInfo,
+      });
+
+  static startChatHistorySearch({
+    required ConversationInfo conversationInfo,
+  }) =>
+      Get.toNamed(AppRoutes.chatHistorySearch, arguments: {
         'conversationInfo': conversationInfo,
       });
 

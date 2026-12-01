@@ -100,6 +100,8 @@ class StrRes {
 
   static String get home => 'home'.tr;
 
+  static String get messages => 'messages'.tr;
+
   static String get contacts => 'contacts'.tr;
 
   static String get workbench => 'workbench'.tr;
@@ -273,6 +275,8 @@ class StrRes {
   static String get send => 'send'.tr;
 
   static String get holdTalk => 'holdTalk'.tr;
+
+  static String get voiceTooShort => 'voiceTooShort'.tr;
 
   static String get releaseToSend => 'releaseToSend'.tr;
 
@@ -697,6 +701,18 @@ class StrRes {
   static String get publish => 'publish'.tr;
 
   static String get groupMember => 'groupMember'.tr;
+
+  static String get searchGroupMember => 'searchGroupMember'.tr;
+
+  static String get noSearchMemberResult => 'noSearchMemberResult'.tr;
+
+  static String get groupRemarkHint => 'groupRemarkHint'.tr;
+
+  static String get remarkHint => 'remarkHint'.tr;
+
+  static String get groupNameLabel => 'groupNameLabel'.tr;
+
+  static String get fillIn => 'fillIn'.tr;
 
   static String get selectedPeopleCount => 'selectedPeopleCount'.tr;
 
@@ -1158,4 +1174,26 @@ class StrRes {
   static String get otherNetworkNotStableHint => 'otherNetworkNotStableHint'.tr;
   static String get callingInterruption => 'callingInterruption'.tr;
   static String get directedTo => 'directedTo'.tr;
+  static String get chatDetail => 'chatDetail'.tr;
+  static String get remind => 'remind'.tr;
+  static String get complain => 'complain'.tr;
+  static String get chatHistoryAll => 'chatHistoryAll'.tr;
+  static String get chatHistoryFile => 'chatHistoryFile'.tr;
+  static String get chatHistoryImageVideo => 'chatHistoryImageVideo'.tr;
+  static String get chatHistoryLink => 'chatHistoryLink'.tr;
+  static String get chatHistoryAudio => 'chatHistoryAudio'.tr;
+  static String get chatHistoryDate => 'chatHistoryDate'.tr;
+  static String get chatHistoryToday => 'chatHistoryToday'.tr;
+  static String get chatHistoryLast7 => 'chatHistoryLast7'.tr;
+  static String get chatHistoryLast30 => 'chatHistoryLast30'.tr;
+  static String get chatHistoryEmpty => 'chatHistoryEmpty'.tr;
+  static String get chatInfo => 'chatInfo'.tr;
+  static String get groupAnnouncement => 'groupAnnouncement'.tr;
+  static String get notSet => 'notSet'.tr;
+  static String get saveToContacts => 'saveToContacts'.tr;
+  static String get showMemberNickname => 'showMemberNickname'.tr;
+  static String get inviteMembersToCall => 'inviteMembersToCall'.tr;
+  static String get groupCall => 'groupCall'.tr;
+  static String get joinCall => 'joinCall'.tr;
+  static String get membersInCall => 'membersInCall'.tr;
 }

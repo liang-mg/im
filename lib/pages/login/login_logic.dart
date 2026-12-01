@@ -99,10 +99,12 @@ class LoginLogic extends GetxController with GetTickerProviderStateMixin {
 
   @override
   void onClose() {
-    phoneCtrl.dispose();
-    pwdCtrl.dispose();
-    verificationCodeCtrl.dispose();
-    tabController.dispose();
+    // LoginLogic 由 LoginBinding 以 Get.lazyPut 注册，是常驻实例，
+    // 退出登录走 Get.offAllNamed 重新进来时复用同一个实例。
+    // 这里若 dispose TextEditingController / TabController，再进登录页
+    // TextField 仍绑定已释放的 controller，会抛
+    // "A TextEditingController was used after being disposed" 红屏。
+    // 因此不在这里释放：常驻实例的 controller 随实例共存即可。
     super.onClose();
   }
 

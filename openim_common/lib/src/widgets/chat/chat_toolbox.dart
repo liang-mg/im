@@ -6,9 +6,17 @@ class ChatToolBox extends StatelessWidget {
   const ChatToolBox({
     super.key,
     this.onTapAlbum,
+    this.onTapCamera,
+    this.onTapLocation,
+    this.onTapFile,
+    this.onTapCard,
     this.onTapCall,
   });
   final Function()? onTapAlbum;
+  final Function()? onTapCamera;
+  final Function()? onTapLocation;
+  final Function()? onTapFile;
+  final Function()? onTapCard;
   final Function()? onTapCall;
 
   @override
@@ -19,6 +27,30 @@ class ChatToolBox extends StatelessWidget {
         icon: ImageRes.toolboxAlbum,
         onTap: () => Permissions.photos(onTapAlbum),
       ),
+      if (onTapCamera != null)
+        ToolboxItemInfo(
+          text: StrRes.toolboxCamera,
+          icon: ImageRes.toolboxCamera,
+          onTap: () => Permissions.camera(onTapCamera),
+        ),
+      if (onTapLocation != null)
+        ToolboxItemInfo(
+          text: StrRes.toolboxLocation,
+          icon: ImageRes.toolboxLocation,
+          onTap: onTapLocation,
+        ),
+      if (onTapFile != null)
+        ToolboxItemInfo(
+          text: StrRes.toolboxFile,
+          icon: ImageRes.toolboxFile,
+          onTap: onTapFile,
+        ),
+      if (onTapCard != null)
+        ToolboxItemInfo(
+          text: StrRes.toolboxCard,
+          icon: ImageRes.toolboxCard,
+          onTap: onTapCard,
+        ),
       if (onTapCall != null)
         ToolboxItemInfo(
           text: StrRes.toolboxCall,

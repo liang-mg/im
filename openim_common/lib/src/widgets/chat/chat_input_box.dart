@@ -49,6 +49,7 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
   bool _toolsVisible = false;
   bool _leftKeyboardButton = false;
   bool _sendButtonVisible = false;
+  bool _emojiVisible = false;
 
   bool get _showQuoteView => IMUtils.isNotNullEmptyStr(widget.quoteContent);
 
@@ -63,6 +64,7 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
         setState(() {
           _toolsVisible = false;
           _leftKeyboardButton = false;
+          _emojiVisible = false;
         });
       }
     });
@@ -71,6 +73,7 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
       if (!mounted) return;
       setState(() {
         _toolsVisible = false;
+        _emojiVisible = false;
       });
     });
 
@@ -101,6 +104,12 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
                 child: Row(
                   children: [
                     12.horizontalSpace,
+                    if (widget.enabled)
+                      (_leftKeyboardButton ? ImageRes.openKeyboard : ImageRes.openVoice).toImage
+                        ..width = 28.w
+                        ..height = 28.h
+                        ..onTap = toggleVoice,
+                    6.horizontalSpace,
                     Expanded(
                       child: Stack(
                         children: [
@@ -115,10 +124,16 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
                         ],
                       ),
                     ),
-                    12.horizontalSpace,
+                    6.horizontalSpace,
+                    if (widget.enabled)
+                      ImageRes.openEmoji.toImage
+                        ..width = 28.w
+                        ..height = 28.h
+                        ..onTap = toggleEmoji,
+                    6.horizontalSpace,
                     (_sendButtonVisible ? ImageRes.sendMessage : ImageRes.openToolbox).toImage
-                      ..width = 32.w
-                      ..height = 32.h
+                      ..width = 28.w
+                      ..height = 28.h
                       ..opacity = _opacity
                       ..onTap = _sendButtonVisible ? send : toggleToolbox,
                     12.horizontalSpace,
@@ -138,6 +153,10 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
                   duration: const Duration(milliseconds: 200),
                   child: widget.toolbox,
                 ),
+              ),
+              Visibility(
+                visible: _emojiVisible,
+                child: ChatEmojiPanel(controller: widget.controller),
               ),
             ],
           );
@@ -172,12 +191,43 @@ class _ChatInputBoxState extends State<ChatInputBox> /*with TickerProviderStateM
     setState(() {
       _toolsVisible = !_toolsVisible;
       _leftKeyboardButton = false;
+      _emojiVisible = false;
       if (_toolsVisible) {
         unfocus();
       } else {
         focus();
       }
     });
+  }
+
+  /// 文本 / 按住说话 切换
+  void toggleVoice() {
+    if (!widget.enabled) return;
+    setState(() {
+      _leftKeyboardButton = !_leftKeyboardButton;
+      _toolsVisible = false;
+      _emojiVisible = false;
+    });
+    if (_leftKeyboardButton) {
+      unfocus();
+    } else {
+      focus();
+    }
+  }
+
+  /// 表情面板
+  void toggleEmoji() {
+    if (!widget.enabled) return;
+    setState(() {
+      _emojiVisible = !_emojiVisible;
+      _toolsVisible = false;
+      _leftKeyboardButton = false;
+    });
+    if (_emojiVisible) {
+      unfocus();
+    } else {
+      focus();
+    }
   }
 
   void onTapLeftKeyboard() {

@@ -178,6 +178,48 @@ class _ChatItemViewState extends State<ChatItemView> {
             isISend: _isISend,
             message: _message,
           );
+    } else if (_message.isVoiceType) {
+      isBubbleBg = true;
+      child = ChatVoiceView(isISend: _isISend, message: _message);
+    } else if (_message.isFileType) {
+      isBubbleBg = true;
+      child = ChatFileView(isISend: _isISend, message: _message);
+    } else if (_message.isLocationType) {
+      // 位置卡片自带白底 + 地图缩略图，不需要气泡背景
+      isBubbleBg = false;
+      child = ChatLocationView(isISend: _isISend, message: _message);
+    } else if (_message.isCardType) {
+      isBubbleBg = true;
+      child = ChatCardView(
+        isISend: _isISend,
+        message: _message,
+        onTap: () => widget.onTapUserProfile((
+          userID: _message.cardElem?.userID ?? '',
+          name: _message.cardElem?.nickname ?? '',
+          faceURL: _message.cardElem?.faceURL,
+          groupID: null,
+        )),
+      );
+    } else if (_message.isVideoType) {
+      // 视频消息暂用文本摘要
+      isBubbleBg = true;
+      child = ChatText(
+        text: IMUtils.parseMsg(_message),
+        textScaleFactor: widget.textScaleFactor,
+      );
+    } else if (_message.isCustomType) {
+      // 自定义消息：通话记录、表情、名片等，由外部 builder 决定怎么渲染
+      final info = widget.customTypeBuilder?.call(context, _message);
+      if (null != info) {
+        if (!info.needChatItemContainer) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: info.customView,
+          );
+        }
+        child = info.customView;
+        isBubbleBg = info.needBubbleBackground;
+      }
     } else if (_message.isNotificationType) {
       if (_message.contentType == MessageType.groupInfoSetAnnouncementNotification) {
         final map = json.decode(_message.notificationElem!.detail!);

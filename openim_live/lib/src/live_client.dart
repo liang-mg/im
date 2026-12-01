@@ -4,6 +4,7 @@ import 'package:openim_common/openim_common.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'pages/group/room.dart';
 import 'pages/single/room.dart';
 
 enum CallType { audio, video }
@@ -153,7 +154,34 @@ class OpenIMLiveClient implements RTCBridge {
                   close();
                 },
               ));
-    } else {}
+    } else {
+      _holder = OverlayEntry(
+          builder: (context) => GroupRoomView(
+                callType: callType,
+                initState: initState,
+                callEventSubject: callEventSubject,
+                roomID: roomID,
+                groupID: groupID,
+                userID: initState == CallState.call ? inviterUserID : inviterUserID,
+                onDial: onDialSingle,
+                onTapCancel: onTapCancel,
+                onTapHangup: onTapHangup,
+                onTapReject: onTapReject,
+                onTapPickup: onTapPickup,
+                onSyncUserInfo: onSyncUserInfo,
+                autoPickup: autoPickup,
+                onBindRoomID: (roomID) => currentRoomID = roomID,
+                onWaitingAccept: onWaitingAccept,
+                onBusyLine: onBusyLine,
+                onStartCalling: onStartCalling,
+                onError: onError,
+                onRoomDisconnected: onRoomDisconnected,
+                onClose: () {
+                  onClose?.call();
+                  close();
+                },
+              ));
+    }
 
     Overlay.of(ctx).insert(_holder!);
     // The following line will enable the Android and iOS wakelock.

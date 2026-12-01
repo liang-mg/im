@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:common_utils/common_utils.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_openim_sdk/flutter_openim_sdk.dart';
@@ -46,6 +47,14 @@ class ChatLogic extends SuperController {
   final nickname = ''.obs;
   final faceUrl = ''.obs;
   Timer? _debounce;
+
+  /// 正在高亮的定位消息（从聊天记录搜索跳转进来时使用）
+  final highlightMsgID = ''.obs;
+  Timer? _highlightTimer;
+
+  /// 是否处于「定位到历史消息」模式：此时列表尾部不是最新消息，
+  /// 需要下拉时继续往后补消息（见 [loadNewerMessages]）
+  final isLocatedMode = false.obs;
   final messageList = <Message>[].obs;
   final tempMessages = <Message>[];
   final scaleFactor = Config.textScaleFactor.obs;
@@ -74,6 +83,7 @@ class ChatLogic extends SuperController {
   late StreamSubscription friendInfoChangedSub;
   StreamSubscription? userStatusChangedSub;
   StreamSubscription? selfInfoUpdatedSub;
+  StreamSubscription? pendingSendSub;
 
   late StreamSubscription connectionSub;
   final syncStatus = IMSdkStatus.syncEnded.obs;
@@ -102,6 +112,10 @@ class ChatLogic extends SuperController {
   bool get isSingleChat => null != userID && userID!.trim().isNotEmpty;
 
   bool get isGroupChat => null != groupID && groupID!.trim().isNotEmpty;
+
+  /// 群聊是否显示群成员昵称（群设置里可切换，本地保存）
+  bool get showGroupMemberNickname =>
+      isGroupChat ? DataSp.isGroupShowMemberNickname(groupID!) : false;
 
   String get memberStr => isSingleChat ? "" : "($memberCount)";
 
@@ -165,6 +179,22 @@ class ChatLogic extends SuperController {
       if (obj != null) {
         conversationInfo = obj;
       }
+    });
+
+    // 离线待发消息补发结果：更新气泡的发送状态
+    pendingSendSub = imLogic.pendingSendResultSubject.listen((e) {
+      final message = messageList.firstWhereOrNull((m) => m.clientMsgID == e.clientMsgID);
+      if (message == null) return;
+      if (e.success) {
+        message.status = MessageStatus.succeeded;
+      } else if (!e.retryable) {
+        message.status = MessageStatus.failed;
+        sendStatusSub.addSafely(MsgStreamEv<bool>(
+          id: e.clientMsgID,
+          value: false,
+        ));
+      }
+      messageList.refresh();
     });
 
     imLogic.onRecvNewMessage = (Message message) async {
@@ -319,7 +349,10 @@ class ChatLogic extends SuperController {
     });
 
     imLogic.onSignalingMessage = (value) {
-      if (value.userID == userID) {
+      // 单聊按 userID 匹配，群聊按 groupID 匹配
+      final isCurrentChat =
+          isSingleChat ? value.userID == userID : value.groupID == groupID;
+      if (isCurrentChat) {
         messageList.add(value.message);
         scrollBottom();
       }
@@ -363,6 +396,77 @@ class ChatLogic extends SuperController {
       messageList.add(message);
       tempMessages.add(message);
     }
+  }
+
+  /// 拍照
+  void onTapCamera() async {
+    if (isInvalidGroup) return;
+    try {
+      final entity = await CameraPicker.pickFromCamera(
+        Get.context!,
+        pickerConfig: const CameraPickerConfig(
+          enableRecording: false,
+        ),
+      );
+      if (null != entity) {
+        await _handleAssets(entity, sendNow: true);
+      }
+    } catch (e) {
+      Logger.print('take photo failed: $e');
+    }
+  }
+
+  /// 发送本地文件
+  void onTapFile() async {
+    if (isInvalidGroup) return;
+    try {
+      final result = await FilePicker.platform.pickFiles();
+      final file = result?.files.singleOrNull;
+      if (null == file || null == file.path) return;
+      final message = await OpenIM.iMManager.messageManager.createFileMessageFromFullPath(
+        filePath: file.path!,
+        fileName: file.name,
+      );
+      await _sendMessage(message);
+    } catch (e) {
+      Logger.print('pick file failed: $e');
+    }
+  }
+
+  /// 地图选点后发送位置
+  void onTapLocation() async {
+    if (isInvalidGroup) return;
+    final point = await AppNavigator.startLocationPicker();
+    if (null == point) return;
+    final message = await OpenIM.iMManager.messageManager.createLocationMessage(
+      latitude: point.latitude,
+      longitude: point.longitude,
+      description: point.description,
+    );
+    await _sendMessage(message);
+  }
+
+  /// 选择好友发送个人名片
+  void onTapCard() async {
+    if (isInvalidGroup) return;
+    final result = await AppNavigator.startSelectContacts(action: SelAction.carte);
+    if (result is UserInfo) {
+      final message = await OpenIM.iMManager.messageManager.createCardMessage(
+        userID: result.userID!,
+        nickname: result.nickname ?? '',
+        faceURL: result.faceURL,
+      );
+      await _sendMessage(message);
+    }
+  }
+
+  /// 发送录音
+  Future<void> sendVoiceMsg(String path, int duration) async {
+    final message = await OpenIM.iMManager.messageManager.createSoundMessageFromFullPath(
+      soundPath: path,
+      duration: duration,
+    );
+    await _sendMessage(message);
   }
 
   sendForwardRemarkMsg(
@@ -442,18 +546,56 @@ class ChatLogic extends SuperController {
     bool useOuterValue = null != userId || null != groupId;
 
     final recvUserID = useOuterValue ? userId : userID;
+    final recvGroupID = useOuterValue ? groupId : groupID;
     message.recvID = recvUserID;
+
+    // 断网时直接进待发队列，不调 SDK：
+    // 否则 sendMessage 会一直挂到 SDK 超时（30s+），表现为「点了发送没反应」
+    if (!imLogic.isConnected) {
+      Logger.print('offline, queue message: ${message.clientMsgID}');
+      message.status = MessageStatus.sending;
+      imLogic.addPendingMessage(message, userID: recvUserID, groupID: recvGroupID,
+          conversationID: conversationInfo.conversationID);
+      sendStatusSub.addSafely(MsgStreamEv<bool>(
+        id: message.clientMsgID!,
+        value: true,
+      ));
+      _completed();
+      return Future.value();
+    }
 
     return OpenIM.iMManager.messageManager
         .sendMessage(
           message: message,
           userID: recvUserID,
-          groupID: useOuterValue ? groupId : groupID,
-          offlinePushInfo: Config.offlinePushInfo,
+          groupID: recvGroupID,
+          offlinePushInfo: Config.offlinePushInfoOf(
+            conversationID: conversationInfo.conversationID,
+            title: nickname.value,
+            desc: _offlinePushDesc(message),
+          ),
         )
+        // 断网瞬间 SDK 还没上报「连接失败」，sendMessage 会挂到内部超时（30s+），
+        // 表现为点了发送一直没反应。这里 12 秒没结果就当作网络问题转入待发队列。
+        .timeout(const Duration(seconds: 12))
         .then((value) => _sendSucceeded(message, value))
         .catchError((error, _) => _senFailed(message, groupId, userId, error, _))
         .whenComplete(() => _completed());
+  }
+
+  /// 极光通知里的消息摘要，群聊带上发送者昵称
+  String _offlinePushDesc(Message message) {
+    final preview = IMUtils.parseMsg(message);
+    if (conversationInfo.conversationType == ConversationType.group) {
+      String? sender;
+      try {
+        sender = IMUtils.emptyStrToNull(OpenIM.iMManager.userInfo.nickname);
+      } catch (_) {
+        sender = null;
+      }
+      if (sender != null) return '$sender: $preview';
+    }
+    return preview;
   }
 
   void _sendSucceeded(Message oldMsg, Message newMsg) {
@@ -467,6 +609,24 @@ class ChatLogic extends SuperController {
 
   void _senFailed(Message message, String? groupId, String? userId, error, stack) async {
     Logger.print('message send failed userID: $userId groupId:$groupId, catch error :$error  $stack');
+
+    // 断网/超时：不标红，挂到待发队列，联网后自动补发（气泡继续转圈）
+    if (IMController.isRetryableSendError(error)) {
+      final useOuterValue = null != userId || null != groupId;
+      message.status = MessageStatus.sending;
+      imLogic.addPendingMessage(
+        message,
+        userID: useOuterValue ? userId : userID,
+        groupID: useOuterValue ? groupId : groupID,
+        conversationID: conversationInfo.conversationID,
+      );
+      sendStatusSub.addSafely(MsgStreamEv<bool>(
+        id: message.clientMsgID!,
+        value: true,
+      ));
+      return;
+    }
+
     message.status = MessageStatus.failed;
     sendStatusSub.addSafely(MsgStreamEv<bool>(
       id: message.clientMsgID!,
@@ -763,8 +923,10 @@ class ChatLogic extends SuperController {
     joinedGroupAddedSub.cancel();
     joinedGroupDeletedSub.cancel();
     connectionSub.cancel();
+    pendingSendSub?.cancel();
 
     _debounce?.cancel();
+    _highlightTimer?.cancel();
     super.onClose();
   }
 
@@ -922,11 +1084,36 @@ class ChatLogic extends SuperController {
       return;
     }
 
-    IMViews.openIMCallSheet(nickname.value, (index) {
+    IMViews.openIMCallSheet(nickname.value, (index) async {
+      final callType = index == 0 ? CallType.audio : CallType.video;
+      if (isSingleChat) {
+        imLogic.call(
+          callObj: CallObj.single,
+          callType: callType,
+          inviteeUserIDList: [userID!],
+        );
+        return;
+      }
+
+      // 群通话：邀请除自己以外的所有群成员
+      final members = await OpenIM.iMManager.groupManager.getGroupMemberList(
+        groupID: groupID!,
+        count: 500,
+      );
+      final ids = members
+          .map((e) => e.userID)
+          .whereType<String>()
+          .where((e) => e != OpenIM.iMManager.userID)
+          .toList();
+      if (ids.isEmpty) {
+        IMViews.showToast('群内暂无可邀请的成员');
+        return;
+      }
       imLogic.call(
-        callObj: CallObj.single,
-        callType: index == 0 ? CallType.audio : CallType.video,
-        inviteeUserIDList: [if (isSingleChat) userID!],
+        callObj: CallObj.group,
+        callType: callType,
+        inviteeUserIDList: ids,
+        groupID: groupID,
       );
     });
   }
@@ -1008,6 +1195,13 @@ class ChatLogic extends SuperController {
   }
 
   Future<bool> onScrollToBottomLoad() async {
+    // 从聊天记录搜索/全局搜索进来时，首屏直接定位到目标消息附近
+    final target = searchMessage;
+    if (_isFirstLoad && target != null) {
+      final handled = await _loadHistoryToLocatedMessage(target);
+      if (handled != null) return handled;
+    }
+
     late List<Message> list;
     final result = await _fetchHistoryMessages();
     if (result.messageList == null || result.messageList!.isEmpty) {
@@ -1028,6 +1222,105 @@ class ChatLogic extends SuperController {
     }
 
     return result.isEnd != true;
+  }
+
+  /// 从聊天记录搜索点击某条记录时调用：加载目标消息所在的一段消息并定位高亮
+  Future<void> locateMessage(Message target) async {
+    final handled = await _loadHistoryToLocatedMessage(target);
+    if (handled == null) {
+      // 定位失败时至少保证回到最新消息
+      scrollBottom();
+    }
+  }
+
+  /// 以 [target] 为最新一条，取它前面一页消息作为首屏，
+  /// 这样定位消息会显示在列表最底部（紧邻输入框上方，一定可见），
+  /// 返回 null 表示定位失败、走正常首屏加载。
+  Future<bool?> _loadHistoryToLocatedMessage(Message target) async {
+    const locatePageSize = 20;
+    List<Message> list;
+    bool hasMore;
+    try {
+      final result = await OpenIM.iMManager.messageManager.getAdvancedHistoryMessageList(
+        conversationID: conversationInfo.conversationID,
+        count: locatePageSize,
+        startMsg: target,
+      );
+      list = (result.messageList ?? const <Message>[]).toList();
+      hasMore = result.isEnd != true;
+    } catch (e) {
+      Logger.print('locate message failed: $e');
+      searchMessage = null;
+      return null;
+    }
+    if (list.isEmpty) {
+      searchMessage = null;
+      return null;
+    }
+
+    // 兜底：SDK 未把定位消息包含在结果里时手动补上
+    if (!list.any((e) => e.clientMsgID == target.clientMsgID)) {
+      list.add(target);
+      list.sort((a, b) => (a.sendTime ?? 0).compareTo(b.sendTime ?? 0));
+    }
+
+    final targetKey = target.clientMsgID;
+    searchMessage = null;
+    _isFirstLoad = false;
+    isLocatedMode.value = true;
+
+    // 之前本地可能已经拼过一些消息（如发送中/收到的新消息），这里以定位页为准
+    messageList.assignAll(list);
+    scrollBottom();
+    _getGroupInfoAfterLoadMessage();
+    _highlightLocatedMessage(targetKey);
+
+    return hasMore;
+  }
+
+  /// 定位消息高亮 1.6s 后自动取消
+  void _highlightLocatedMessage(String? msgID) {
+    if (msgID == null) return;
+    _highlightTimer?.cancel();
+    highlightMsgID.value = msgID;
+    _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (isClosed) return;
+      highlightMsgID.value = '';
+    });
+  }
+
+  bool _isLoadingNewer = false;
+
+  /// 定位到历史消息后，在底部继续下拉时按需加载更新的消息，
+  /// 直到追平最新消息才退出定位模式
+  Future<void> loadNewerMessages() async {
+    if (!isLocatedMode.value || _isLoadingNewer) return;
+    if (scrollController.hasClients && scrollController.offset > 1) return;
+    final anchor = messageList.lastOrNull;
+    if (anchor == null) return;
+    _isLoadingNewer = true;
+    try {
+      final result = await OpenIM.iMManager.messageManager.getAdvancedHistoryMessageListReverse(
+        conversationID: conversationInfo.conversationID,
+        count: _pageSize,
+        startMsg: anchor,
+      );
+      final list = (result.messageList ?? const <Message>[])
+          .where((e) => e.clientMsgID != anchor.clientMsgID)
+          .toList()
+        ..sort((a, b) => (a.sendTime ?? 0).compareTo(b.sendTime ?? 0));
+      if (list.isEmpty) {
+        isLocatedMode.value = false;
+        return;
+      }
+      final exists = messageList.map((e) => e.clientMsgID).toSet();
+      messageList.addAll(list.where((e) => !exists.contains(e.clientMsgID)));
+      if (result.isEnd == true) isLocatedMode.value = false;
+    } catch (e) {
+      Logger.print('load newer message failed: $e');
+    } finally {
+      _isLoadingNewer = false;
+    }
   }
 
   Future<void> _loadHistoryForSyncEnd() async {

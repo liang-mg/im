@@ -21,6 +21,49 @@ class ChatSetupLogic extends GetxController {
 
   bool get isPinned => conversationInfo.value.isPinned == true;
 
+  bool get isNotDisturb => conversationInfo.value.recvMsgOpt != 0;
+
+  /// 消息免打扰开关（0 正常，2 接收在线消息但不推送）
+  void switchNotDisturb(bool on) {
+    OpenIM.iMManager.conversationManager
+        .setConversation(
+          conversationID,
+          ConversationReq(recvMsgOpt: on ? 2 : 0),
+        )
+        .then((_) {
+      conversationInfo.update((val) => val?.recvMsgOpt = on ? 2 : 0);
+    });
+  }
+
+  /// 置顶/取消置顶会话
+  void switchPinned(bool on) {
+    OpenIM.iMManager.conversationManager
+        .pinConversation(conversationID: conversationID, isPinned: on)
+        .then((_) {
+      conversationInfo.update((val) => val?.isPinned = on);
+    });
+  }
+
+  /// 查找聊天内容：进入聊天记录搜索页
+  void findChatContent() => AppNavigator.startChatHistorySearch(
+        conversationInfo: conversationInfo.value,
+      );
+
+  /// 清空聊天记录：删除该会话全部本地与云端消息
+  void clearChatHistory() async {
+    final confirm = await Get.dialog(CustomDialog(
+      title: StrRes.clearChatHistory,
+      rightText: StrRes.delete,
+    ));
+    if (confirm != true) return;
+
+    await LoadingView.singleton.wrap(asyncFunction: () async {
+      await OpenIM.iMManager.conversationManager
+          .clearConversationAndDeleteAllMsg(conversationID: conversationID);
+    });
+    IMViews.showToast(StrRes.clearChatHistory);
+  }
+
   @override
   void onClose() {
     ccSub.cancel();

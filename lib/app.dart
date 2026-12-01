@@ -59,7 +59,7 @@ class ChatApp extends StatelessWidget {
           side: BorderSide(color: Colors.grey.shade500, width: 1),
         ),
         dialogTheme: const DialogThemeData().copyWith(
-          backgroundColor: const Color.fromARGB(255, 159, 136, 136),
+          backgroundColor: Styles.c_FFFFFF,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8.0),
           ),

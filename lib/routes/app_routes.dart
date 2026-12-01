@@ -7,6 +7,7 @@ abstract class AppRoutes {
   static const home = '/home';
   static const chat = '/chat';
   static const chatSetup = '/chat_setup';
+  static const chatHistorySearch = '/chat_history_search';
   static const addContactsMethod = '/add_contacts_method';
   static const addContactsBySearch = '/add_contacts_by_search';
   static const userProfilePanel = '/user_profile_panel';

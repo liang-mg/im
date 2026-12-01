@@ -1,5 +1,7 @@
 buildscript { 
     repositories { 
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         google() 
         mavenCentral()
     } 
@@ -16,6 +18,12 @@ allprojects {
         }
     }
     repositories {
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
+        // 极光厂商通道：华为 HMS / 荣耀 MCS 的 SDK 只在各自官方仓库
+        maven { url 'https://developer.huawei.com/repo/' }
+        maven { url 'https://developer.honor.com/repo' }
+        maven { url 'https://developer.hihonor.com/repo' }
         google()
         mavenCentral()
     }

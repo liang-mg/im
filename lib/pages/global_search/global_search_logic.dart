@@ -28,8 +28,84 @@ class GlobalSearchLogic extends CommonSearchLogic {
   int fileMessagePageIndex = 1;
   int count = 20;
 
+  /// 是否有搜索关键字
+  bool get hasKey => searchKey.isNotEmpty;
+
   switchTab(int index) {
-    this.index.value = index;
+    if (index != this.index.value) {
+      this.index.value = index;
+      if (hasKey) search(searchKey);
+    }
+  }
+
+  /// 统一搜索入口：输入变化时调用，填充各结果列表
+  Future<void> search(String key) async {
+    clearList();
+    if (!hasKey) return;
+
+    switch (index.value) {
+      case 1: // 联系人
+        contactsList
+          ..clear()
+          ..addAll(await searchFriend());
+        break;
+      case 2: // 群组
+        groupList
+          ..clear()
+          ..addAll(await searchGroup());
+        break;
+      case 3: // 聊天记录
+        await searchTextMessages(reset: true);
+        break;
+      case 4: // 文件
+        await searchFiles(reset: true);
+        break;
+      default: // 综合：联系人 + 群组 + 聊天记录
+        contactsList
+          ..clear()
+          ..addAll(await searchFriend());
+        groupList
+          ..clear()
+          ..addAll(await searchGroup());
+        await searchTextMessages(reset: true);
+        break;
+    }
+  }
+
+  /// 搜索文本/@消息（分页）
+  Future<void> searchTextMessages({bool reset = false}) async {
+    if (reset) textMessagePageIndex = 1;
+    final result = await searchTextMessage(
+      pageIndex: textMessagePageIndex,
+      count: count,
+    );
+    final items = result.searchResultItems ?? [];
+    if (reset) {
+      textSearchResultItems
+        ..clear()
+        ..addAll(items);
+    } else {
+      textSearchResultItems.addAll(items);
+    }
+    textMessagePageIndex++;
+  }
+
+  /// 搜索文件消息（分页）
+  Future<void> searchFiles({bool reset = false}) async {
+    if (reset) fileMessagePageIndex = 1;
+    final result = await searchFileMessage(
+      pageIndex: fileMessagePageIndex,
+      count: count,
+    );
+    final items = result.searchResultItems ?? [];
+    if (reset) {
+      fileMessageList
+        ..clear()
+        ..addAll(items.map((e) => e.messageList ?? []).expand((e) => e));
+    } else {
+      fileMessageList.addAll(items.map((e) => e.messageList ?? []).expand((e) => e));
+    }
+    fileMessagePageIndex++;
   }
 
   @override

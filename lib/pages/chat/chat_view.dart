@@ -21,7 +21,7 @@ class ChatPage extends StatelessWidget {
         leftFaceUrl: logic.getNewestFaceURL(message),
         rightNickname: logic.senderName,
         rightFaceUrl: OpenIM.iMManager.userInfo.faceURL,
-        showLeftNickname: !logic.isSingleChat,
+        showLeftNickname: logic.showGroupMemberNickname,
         showRightNickname: !logic.isSingleChat,
         onFailedToResend: () => logic.failedResend(message),
         onClickItemView: () => logic.parseClickEvent(message),
@@ -63,6 +63,17 @@ class ChatPage extends StatelessWidget {
   void handleUserProfileTap(({String userID, String name, String? faceURL, String? groupID}) userProfile) {
     final userInfo = UserInfo(userID: userProfile.userID, nickname: userProfile.name, faceURL: userProfile.faceURL);
     logic.viewUserInfo(userInfo);
+  }
+
+  /// 从聊天记录搜索跳转过来的定位消息，做一次短暂高亮
+  Widget _buildHighlightableItemView(Message message) {
+    final highlighted =
+        logic.highlightMsgID.value.isNotEmpty && logic.highlightMsgID.value == message.clientMsgID;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      color: highlighted ? const Color(0x1A0089FF) : Colors.transparent,
+      child: _buildItemView(message),
+    );
   }
 
   Widget? _buildMediaItem(BuildContext context, Message message) {
@@ -117,7 +128,11 @@ class ChatPage extends StatelessWidget {
       if (viewType == CustomMessageType.call) {
         final type = data['type'];
         final content = data['content'];
-        final view = ChatCallItemView(type: type, content: content);
+        final view = ChatCallItemView(
+          type: type,
+          content: content,
+          isISend: message.sendID == OpenIM.iMManager.userID,
+        );
         return CustomTypeInfo(view);
       } else if (viewType == CustomMessageType.deletedByFriend || viewType == CustomMessageType.blockedByFriend) {
         final view = ChatFriendRelationshipAbnormalHintView(
@@ -156,9 +171,10 @@ class ChatPage extends StatelessWidget {
             appBar: TitleBar.chat(
               title: logic.nickname.value,
               member: logic.memberStr,
+              // 标题栏不再显示通话按钮（通话入口保留在「+」工具箱里）
+              showCallBtn: false,
               onCloseMultiModel: logic.exit,
               onClickMoreBtn: logic.chatSetup,
-              onClickCallBtn: logic.isGroupChat ? null : logic.call,
             ),
             body: SafeArea(
               child: WaterMarkBgView(
@@ -176,20 +192,43 @@ class ChatPage extends StatelessWidget {
                   onSend: (v) => logic.sendTextMsg(),
                   toolbox: ChatToolBox(
                     onTapAlbum: logic.onTapAlbum,
-                    onTapCall: logic.isGroupChat ? null : logic.call,
+                    onTapCamera: () {
+                      logic.closeToolbox();
+                      logic.onTapCamera();
+                    },
+                    onTapLocation: () {
+                      logic.closeToolbox();
+                      logic.onTapLocation();
+                    },
+                    onTapFile: () {
+                      logic.closeToolbox();
+                      logic.onTapFile();
+                    },
+                    onTapCard: () {
+                      logic.closeToolbox();
+                      logic.onTapCard();
+                    },
+                    onTapCall: logic.call,
                   ),
-                  voiceRecordBar: const SizedBox(),
+                  voiceRecordBar: VoiceRecordBar(onCompleted: logic.sendVoiceMsg),
                 ),
-                child: ChatListView(
-                  onTouch: () => logic.closeToolbox(),
-                  itemCount: logic.messageList.length,
-                  controller: logic.scrollController,
-                  onScrollToBottomLoad: logic.onScrollToBottomLoad,
-                  onScrollToTop: logic.onScrollToTop,
-                  itemBuilder: (_, index) {
-                    final message = logic.indexOfMessage(index);
-                    return Obx(() => _buildItemView(message));
+                child: NotificationListener<OverscrollNotification>(
+                  onNotification: (_) {
+                    // 定位到历史消息后，在底部继续下拉时补加载更新的消息
+                    if (logic.isLocatedMode.value) logic.loadNewerMessages();
+                    return false;
                   },
+                  child: ChatListView(
+                    onTouch: () => logic.closeToolbox(),
+                    itemCount: logic.messageList.length,
+                    controller: logic.scrollController,
+                    onScrollToBottomLoad: logic.onScrollToBottomLoad,
+                    onScrollToTop: logic.onScrollToTop,
+                    itemBuilder: (_, index) {
+                      final message = logic.indexOfMessage(index);
+                      return Obx(() => _buildHighlightableItemView(message));
+                    },
+                  ),
                 ),
               ),
             ));

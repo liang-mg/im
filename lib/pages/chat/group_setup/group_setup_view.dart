@@ -1,9 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_openim_sdk/flutter_openim_sdk.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:openim_common/openim_common.dart';
-import 'package:sprintf/sprintf.dart';
 
 import 'group_setup_logic.dart';
 
@@ -12,281 +14,372 @@ class GroupSetupPage extends StatelessWidget {
 
   GroupSetupPage({super.key});
 
+  static const _green = Color(0xFF07C160);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(_buildPage);
+
+  Widget _buildPage() {
     return Scaffold(
-      appBar: TitleBar.back(title: StrRes.groupChatSetup),
-      backgroundColor: Styles.c_F8F9FA,
-      body: Obx(() => SingleChildScrollView(
-            child: Column(
-              children: [
-                if (logic.isJoinedGroup.value) _buildBaseInfoView(),
-                if (logic.isJoinedGroup.value) _buildMemberView(),
-                if (logic.isOwner)
-                  _buildItemView(
-                    text: StrRes.groupManage,
-                    showRightArrow: true,
-                    isBottomRadius: true,
-                    onTap: logic.groupManage,
-                  ),
-                10.verticalSpace,
-                if (!logic.isOwner)
-                  _buildItemView(
-                    text: logic.isJoinedGroup.value ? StrRes.exitGroup : StrRes.delete,
-                    textStyle: Styles.ts_FF381F_17sp,
-                    showRightArrow: true,
-                    onTap: logic.quitGroup,
-                  ),
-                if (logic.isOwner)
-                  _buildItemView(
-                    text: StrRes.dismissGroup,
-                    textStyle: Styles.ts_FF381F_17sp,
-                    isBottomRadius: true,
-                    showRightArrow: true,
-                    onTap: logic.quitGroup,
-                  ),
-                40.verticalSpace,
-              ],
+      backgroundColor: const Color(0xFFF0F2F6),
+      appBar: TitleBar.back(
+        title: '${StrRes.chatInfo}(${logic.displayMemberCount})',
+        right: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: logic.searchMember,
+          child: Padding(
+            padding: EdgeInsets.only(left: 8.w),
+            child: Icon(
+              Icons.search,
+              size: 24.w,
+              color: Styles.c_0C1C33,
             ),
-          )),
+          ),
+        ),
+      ),
+      body: Obx(
+        () => ListView(
+          padding: EdgeInsets.only(bottom: 40.h),
+          children: [
+            _buildMemberView(),
+            if (logic.isJoinedGroup.value) ...[
+              8.verticalSpace,
+              _buildBlock([
+                _cell(
+                  StrRes.groupName,
+                  value: logic.groupInfo.value.groupName,
+                  onTap: logic.isOwnerOrAdmin ? logic.modifyGroupNamePress : null,
+                ),
+                _cell(
+                  StrRes.groupQrcode,
+                  onTap: logic.viewGroupQrcode,
+                ),
+                _cell(
+                  StrRes.groupAnnouncement,
+                  value: (logic.groupInfo.value.notification ?? '').isEmpty
+                      ? StrRes.notSet
+                      : logic.groupInfo.value.notification,
+                  maxValueWidth: 190.w,
+                  onTap: logic.viewAnnouncement,
+                ),
+                _cell(
+                  StrRes.remark,
+                  value: logic.groupRemark.value.isEmpty ? null : logic.groupRemark.value,
+                  onTap: logic.modifyRemark,
+                ),
+              ]),
+              8.verticalSpace,
+              _buildBlock([
+                _cell(StrRes.quicklyFindChatHistory, onTap: logic.findChatContent),
+              ]),
+              8.verticalSpace,
+              _buildBlock([
+                _switchCell(
+                  StrRes.messageNotDisturb,
+                  logic.conversationInfo.value.recvMsgOpt != 0,
+                  logic.switchNotDisturb,
+                ),
+                _switchCell(
+                  StrRes.topChat,
+                  logic.conversationInfo.value.isPinned == true,
+                  logic.switchPinned,
+                ),
+                _switchCell(
+                  StrRes.saveToContacts,
+                  logic.isSavedToContacts.value,
+                  logic.switchSaveToContacts,
+                ),
+              ]),
+              8.verticalSpace,
+              _buildBlock([
+                _cell(
+                  StrRes.myGroupMemberNickname,
+                  value: logic.myGroupMembersInfo.value.nickname,
+                  onTap: logic.modifyMyNickname,
+                ),
+                _switchCell(
+                  StrRes.showMemberNickname,
+                  logic.showMemberNickname.value,
+                  logic.switchShowMemberNickname,
+                ),
+              ]),
+            ],
+            8.verticalSpace,
+            if (logic.isOwner)
+              _buildBlock([
+                _cell(StrRes.groupManage, onTap: logic.groupManage),
+              ]),
+            8.verticalSpace,
+            _buildBlock([
+              _cell(
+                logic.isJoinedGroup.value ? StrRes.exitGroup : StrRes.delete,
+                isDanger: true,
+                onTap: logic.quitGroup,
+              ),
+            ]),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildBaseInfoView() => Container(
-        height: 80.h,
-        padding: EdgeInsets.symmetric(horizontal: 16.w),
-        margin: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
-        decoration: BoxDecoration(
-          color: Styles.c_FFFFFF,
-          borderRadius: BorderRadius.circular(6.r),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 50.h,
-              height: 50.h,
-              child: Stack(
-                children: [
-                  AvatarView(
-                    width: 48.w,
-                    height: 48.h,
-                    url: logic.groupInfo.value.faceURL,
-                    file: logic.avatar.value,
-                    text: logic.groupInfo.value.groupName,
-                    textStyle: Styles.ts_FFFFFF_14sp,
-                    isGroup: true,
-                    onTap: logic.isOwnerOrAdmin ? logic.modifyGroupAvatar : null,
-                  ),
-                  if (logic.isOwnerOrAdmin)
-                    Align(
-                        alignment: Alignment.bottomRight,
-                        child: ImageRes.editAvatar.toImage
-                          ..width = 14.w
-                          ..height = 14.h)
-                ],
-              ),
-            ),
-            10.horizontalSpace,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  // ---------------- 成员宫格 ----------------
+
+  Widget _buildMemberView() {
+    final list = logic.memberList;
+    final showCount = math.min(list.length, 8);
+    final tiles = <Widget>[];
+    for (var i = 0; i < showCount; i++) {
+      tiles.add(_memberTile(list[i]));
+    }
+    tiles.add(_addTile());
+    if (logic.isOwnerOrAdmin && list.length > 8) {
+      tiles.add(_delTile());
+    }
+
+    return Container(
+      color: Styles.c_FFFFFF,
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 12.h),
+      child: Column(
+        children: [
+          GridView.count(
+            crossAxisCount: 5,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8.h,
+            crossAxisSpacing: 0,
+            childAspectRatio: 62.w / 84.h,
+            children: tiles,
+          ),
+          Container(
+            height: .5,
+            margin: EdgeInsets.only(top: 8.h),
+            color: const Color(0xFFEDEFF2),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: logic.viewGroupMembers,
+            child: Container(
+              height: 48.h,
+              alignment: Alignment.center,
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap:
-                        logic.isOwnerOrAdmin ? () => logic.modifyGroupName(logic.conversationInfo.value.faceURL) : null,
-                    child: Row(
-                      children: [
-                        ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: 200.w),
-                            child: (logic.groupInfo.value.groupName ?? '').toText..style = Styles.ts_0C1C33_17sp),
-                        '(${logic.groupInfo.value.memberCount ?? 0})'.toText..style = Styles.ts_0C1C33_17sp,
-                        6.horizontalSpace,
-                        if (logic.isOwnerOrAdmin)
-                          ImageRes.editName.toImage
-                            ..width = 12.w
-                            ..height = 12.h,
-                      ],
-                    ),
+                  '${StrRes.viewAllGroupMembers.replaceFirst('%s', '${logic.displayMemberCount}')}'
+                      .toText
+                    ..style = Styles.ts_8E9AB0_14sp,
+                  2.horizontalSpace,
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18.w,
+                    color: Styles.c_8E9AB0,
                   ),
-                  4.verticalSpace,
-                  logic.groupInfo.value.groupID.toText
-                    ..style = Styles.ts_8E9AB0_14sp
-                    ..onTap = logic.copyGroupID,
                 ],
               ),
             ),
-          ],
-        ),
-      );
-
-  Widget _buildMemberView() => Container(
-        decoration: BoxDecoration(
-          color: Styles.c_FFFFFF,
-          borderRadius: BorderRadius.circular(6.r),
-        ),
-        margin: EdgeInsets.symmetric(horizontal: 10.w),
-        child: Column(
-          children: [
-            GridView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: logic.length(),
-              shrinkWrap: true,
-              padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 8.h),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
-                crossAxisSpacing: 3.w,
-                mainAxisSpacing: 2.h,
-                childAspectRatio: 68.w / 78.h,
-              ),
-              itemBuilder: (BuildContext context, int index) {
-                return logic.itemBuilder(
-                  index: index,
-                  builder: (info) => Column(
-                    children: [
-                      SizedBox(
-                        width: 58.w,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            AvatarView(
-                              width: 48.w,
-                              height: 48.h,
-                              url: info.faceURL,
-                              text: info.nickname,
-                              textStyle: Styles.ts_FFFFFF_14sp,
-                              onTap: () => logic.viewMemberInfo(info),
-                            ),
-                            if (logic.groupInfo.value.ownerUserID == info.userID)
-                              Positioned(
-                                bottom: 0.h,
-                                child: Container(
-                                  width: 52.h,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: Styles.c_E8EAEF,
-                                    borderRadius: BorderRadius.circular(6.r),
-                                  ),
-                                  child: StrRes.groupOwner.toText
-                                    ..style = Styles.ts_8E9AB0_10sp
-                                    ..maxLines = 1
-                                    ..overflow = TextOverflow.ellipsis,
-                                ),
-                              )
-                          ],
-                        ),
-                      ),
-                      2.verticalSpace,
-                      (info.nickname ?? '').toText
-                        ..style = Styles.ts_8E9AB0_10sp
-                        ..maxLines = 1
-                        ..overflow = TextOverflow.ellipsis,
-                    ],
-                  ),
-                  addButton: () => GestureDetector(
-                    onTap: logic.addMember,
-                    child: Column(
-                      children: [
-                        ImageRes.addMember.toImage
-                          ..width = 48.w
-                          ..height = 48.h,
-                        StrRes.addMember.toText..style = Styles.ts_8E9AB0_10sp,
-                      ],
-                    ),
-                  ),
-                  delButton: () => GestureDetector(
-                    onTap: logic.removeMember,
-                    child: Column(
-                      children: [
-                        ImageRes.delMember.toImage
-                          ..width = 48.w
-                          ..height = 48.h,
-                        StrRes.delMember.toText..style = Styles.ts_8E9AB0_10sp,
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            Container(
-              color: Styles.c_E8EAEF,
-              height: 1,
-              margin: EdgeInsets.symmetric(horizontal: 10.w),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: logic.viewGroupMembers,
-              child: Container(
-                padding: EdgeInsets.only(left: 12.w, right: 16.w),
-                height: 46.h,
-                child: Row(
-                  children: [
-                    sprintf(StrRes.viewAllGroupMembers, [logic.groupInfo.value.memberCount]).toText
-                      ..style = Styles.ts_0C1C33_17sp,
-                    const Spacer(),
-                    ImageRes.rightArrow.toImage
-                      ..width = 24.w
-                      ..height = 24.h,
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-
-  Widget _buildItemView({
-    required String text,
-    TextStyle? textStyle,
-    String? value,
-    bool switchOn = false,
-    bool isTopRadius = false,
-    bool isBottomRadius = false,
-    bool showRightArrow = false,
-    bool showSwitchButton = false,
-    ValueChanged<bool>? onChanged,
-    Function()? onTap,
-  }) =>
-      GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.translucent,
-        child: Container(
-          height: 46.h,
-          margin: EdgeInsets.symmetric(horizontal: 10.w),
-          padding: EdgeInsets.symmetric(horizontal: 16.w),
-          decoration: BoxDecoration(
-            color: Styles.c_FFFFFF,
-            borderRadius: BorderRadius.only(
-              topRight: Radius.circular(isTopRadius ? 6.r : 0),
-              topLeft: Radius.circular(isTopRadius ? 6.r : 0),
-              bottomLeft: Radius.circular(isBottomRadius ? 6.r : 0),
-              bottomRight: Radius.circular(isBottomRadius ? 6.r : 0),
-            ),
           ),
-          child: Row(
+        ],
+      ),
+    );
+  }
+
+  Widget _memberTile(GroupMembersInfo info) {
+    final isOwner = logic.groupInfo.value.ownerUserID == info.userID;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => logic.viewMemberInfo(info),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
             children: [
-              Expanded(
-                  child: text.toText
-                    ..style = textStyle ?? Styles.ts_0C1C33_17sp
-                    ..maxLines = 1),
-              if (null != value)
-                value.toText
-                  ..style = Styles.ts_8E9AB0_14sp
-                  ..maxLines = 1
-                  ..overflow = TextOverflow.ellipsis,
-              if (showSwitchButton)
-                CupertinoSwitch(
-                  value: switchOn,
-                  activeColor: Styles.c_0089FF,
-                  onChanged: onChanged,
+              AvatarView(
+                width: 46.w,
+                height: 46.h,
+                url: info.faceURL,
+                text: info.nickname,
+                textStyle: Styles.ts_FFFFFF_14sp,
+                borderRadius: BorderRadius.circular(6.r),
+              ),
+              if (isOwner)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 3.w),
+                    decoration: BoxDecoration(
+                      color: _green,
+                      borderRadius: BorderRadius.only(
+                        topRight: Radius.circular(4.r),
+                        bottomLeft: Radius.circular(6.r),
+                      ),
+                    ),
+                    child: StrRes.groupOwner.toText
+                      ..style = const TextStyle(
+                        fontSize: 8,
+                        color: Colors.white,
+                      ),
+                  ),
                 ),
-              if (showRightArrow)
-                ImageRes.rightArrow.toImage
-                  ..width = 24.w
-                  ..height = 24.h,
             ],
           ),
+          6.verticalSpace,
+          SizedBox(
+            width: 56.w,
+            child: (info.nickname ?? '').toText
+              ..style = const TextStyle(fontSize: 10, color: Color(0xFF9AA0A6))
+              ..maxLines = 1
+              ..overflow = TextOverflow.ellipsis
+              ..textAlign = TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _addTile() {
+    return GestureDetector(
+      onTap: logic.addMember,
+      behavior: HitTestBehavior.translucent,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 46.w,
+            height: 46.h,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6.r),
+              border: Border.all(color: const Color(0xFFD8DBE0), width: .8),
+            ),
+            child: Icon(
+              Icons.add,
+              size: 22.w,
+              color: const Color(0xFFB5BAC2),
+            ),
+          ),
+          6.verticalSpace,
+          6.verticalSpace,
+        ],
+      ),
+    );
+  }
+
+  Widget _delTile() {
+    return GestureDetector(
+      onTap: logic.removeMember,
+      behavior: HitTestBehavior.translucent,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 46.w,
+            height: 46.h,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6.r),
+              border: Border.all(color: const Color(0xFFFFD9D6), width: .8),
+            ),
+            child: Icon(
+              Icons.remove,
+              size: 22.w,
+              color: const Color(0xFFFF7A70),
+            ),
+          ),
+          6.verticalSpace,
+          6.verticalSpace,
+        ],
+      ),
+    );
+  }
+
+  // ---------------- 列表项 ----------------
+
+  Widget _buildBlock(List<Widget> children) {
+    final list = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) {
+        list.add(Container(
+          height: .5,
+          margin: EdgeInsets.only(left: 16.w),
+          color: const Color(0xFFEDEFF2),
+        ));
+      }
+      list.add(children[i]);
+    }
+    return Container(
+      color: Styles.c_FFFFFF,
+      child: Column(children: list),
+    );
+  }
+
+  Widget _cell(
+    String text, {
+    String? value,
+    double? maxValueWidth,
+    bool isDanger = false,
+    bool showArrow = true,
+    Function()? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.translucent,
+      child: Container(
+        constraints: BoxConstraints(minHeight: 50.h),
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+        child: Row(
+          children: [
+            Expanded(
+              child: text.toText
+                ..style = isDanger
+                    ? Styles.ts_FF381F_17sp
+                    : Styles.ts_0C1C33_17sp
+                ..maxLines = 1,
+            ),
+            if (null != value)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxValueWidth ?? 200.w),
+                child: value.toText
+                  ..style = Styles.ts_8E9AB0_14sp
+                  ..maxLines = 1
+                  ..overflow = TextOverflow.ellipsis
+                  ..textAlign = TextAlign.right,
+              ),
+            if (showArrow)
+              Padding(
+                padding: EdgeInsets.only(left: 4.w),
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 18.w,
+                  color: const Color(0xFFC8CDD4),
+                ),
+              ),
+          ],
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _switchCell(String text, bool on, ValueChanged<bool> onChanged) {
+    return Container(
+      constraints: BoxConstraints(minHeight: 50.h),
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+      child: Row(
+        children: [
+          Expanded(
+            child: text.toText
+              ..style = Styles.ts_0C1C33_17sp
+              ..maxLines = 1,
+          ),
+          Transform.scale(
+            scale: .8,
+            child: CupertinoSwitch(
+              value: on,
+              activeColor: _green,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

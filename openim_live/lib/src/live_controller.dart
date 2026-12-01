@@ -93,6 +93,11 @@ mixin OpenIMLive {
         (event) async {
           _beCalledEvent = null;
           if (event.state == CallState.beCalled) {
+            // 已经在通话中（含群通话里已被邀请过），忽略新的来电，避免重复响铃
+            if (OpenIMLiveClient().isBusy) {
+              Logger.print('busy, ignore new invitation: ${event.data.invitation!.roomID}');
+              return;
+            }
             _playSound();
             final mediaType = event.data.invitation!.mediaType;
             final sessionType = event.data.invitation!.sessionType;
@@ -206,7 +211,7 @@ mixin OpenIMLive {
       callObj: callObj,
       callType: callType,
       initState: callState,
-      onDialSingle: () => onDialSingle(signal),
+      onDialSingle: () => callObj == CallObj.single ? onDialSingle(signal) : onDialGroup(signal),
       onJoinGroup: () => Future.value(credentials!),
       onTapCancel: () => onTapCancel(signal),
       onTapHangup: (duration, isPositive) => onTapHangup(
@@ -257,6 +262,30 @@ mixin OpenIMLive {
     final certificate = await Apis.getTokenForRTC(signaling.invitation!.roomID!, OpenIM.iMManager.userID);
 
     return certificate;
+  }
+
+  /// 发起群通话：给每个被邀请成员各发一条在线信令（不往群里塞消息）
+  Future<SignalingCertificate> onDialGroup(SignalingInfo signaling) async {
+    final invitation = signaling.invitation!;
+    final data = {'customType': CustomMessageType.callingInvite, 'data': invitation.toJson()};
+    final invitees = (invitation.inviteeUserIDList ?? [])
+        .where((e) => e != OpenIM.iMManager.userID)
+        .toList();
+    for (final uid in invitees) {
+      try {
+        final message = await OpenIM.iMManager.messageManager
+            .createCustomMessage(data: jsonEncode(data), extension: '', description: '');
+        await OpenIM.iMManager.messageManager.sendMessage(
+          message: message,
+          offlinePushInfo: OfflinePushInfo(),
+          userID: uid,
+          isOnlineOnly: true,
+        );
+      } catch (error) {
+        Logger.print('group call invite $uid failed: $error');
+      }
+    }
+    return Apis.getTokenForRTC(invitation.roomID!, OpenIM.iMManager.userID);
   }
 
   Future<SignalingCertificate> onTapPickup(SignalingInfo signaling) async {
@@ -409,6 +438,25 @@ mixin OpenIMLive {
         receiverID = inviterUserID;
       } else {
         receiverID = inviteeUserID;
+      }
+
+      if (null != groupID && groupID.trim().isNotEmpty) {
+        // 群通话：记录写进群会话，归属固定为发起人（与单聊分支一致）。
+        // 被叫端本地也写一条，但 sendID 仍是主叫，人称差异由 state 区分。
+        var msg = await OpenIM.iMManager.messageManager.insertGroupMessageToLocalStorage(
+          groupID: groupID,
+          senderID: inviterUserID,
+          message: message
+            ..status = 2
+            ..isRead = true,
+        );
+        onSignalingMessage?.call(SignalingMessageEvent(
+          msg,
+          ConversationType.superGroup,
+          OpenIM.iMManager.userID,
+          groupID,
+        ));
+        return;
       }
 
       var msg = await OpenIM.iMManager.messageManager.insertSingleMessageToLocalStorage(

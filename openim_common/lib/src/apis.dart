@@ -391,11 +391,34 @@ class Apis {
   }
 
   static void _catchError(Object e, StackTrace s, {bool forceBack = true}) {
+    // 断网 / 超时：只提示，不能清登录态、不能踢回登录页。
+    // 否则用户一断网打开 App 就被强制退出登录，而且没网也没法重新登录。
+    if (_isNetworkError(e)) {
+      Logger.print('network error, keep login state: $e');
+      IMViews.showToast(StrRes.networkError);
+      return;
+    }
+
     IMViews.showToast(e.toString());
 
     if (forceBack) {
       DataSp.removeLoginCertificate();
       Get.offAllNamed('/login');
     }
+  }
+
+  static bool _isNetworkError(Object e) {
+    if (e is DioException) {
+      return e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.receiveTimeout;
+    }
+    if (e is TimeoutException) return true;
+    final text = e.toString().toLowerCase();
+    return text.contains('socketexception') ||
+        text.contains('connection refused') ||
+        text.contains('failed host lookup') ||
+        text.contains('network is unreachable');
   }
 }

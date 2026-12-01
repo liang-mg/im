@@ -21,12 +21,42 @@ android {
     }
 
     defaultConfig {
-        applicationId "io.openim.flutter.demo"
+        applicationId "com.xgim.app"
         minSdk 23
         targetSdk 33
         versionCode flutter.versionCode
         versionName flutter.versionName
         multiDexEnabled true
+
+        // 极光推送：AppKey 必须与 openim-push.yml 的 jpush.appKey 一致
+        // 厂商通道：下面这些值来自各厂商开放平台，留空时 SDK 会跳过该厂商，
+        // 不影响编译，也走不到该通道。填好并打正式包后才真正生效。
+        // 注意：极光控制台「应用设置 - 厂商通道」里也要填同一套参数，
+        // 因为真正调用厂商 API 的是极光服务器，不是客户端。
+        manifestPlaceholders = [
+                JPUSH_PKGNAME: applicationId,
+                JPUSH_APPKEY : "86d97beaee0829de7841265e",
+                JPUSH_CHANNEL: "developer-default",
+
+                // 华为（HMS Push）：AppID 来自 AppGallery Connect
+                HW_APPID     : "",
+
+                // 小米（MiPush）
+                XIAOMI_APPKEY: "5332054891259",
+                XIAOMI_APPID : "2882303761520548259",
+
+                // OPPO（值需要带 OP- 前缀）
+                OPPO_APPKEY  : "",
+                OPPO_APPID   : "",
+                OPPO_APPSECRET: "",
+
+                // vivo
+                VIVO_APPKEY  : "cb62e5f6276bccb55d01be82e95f6bba",
+                VIVO_APPID   : "106112597",
+
+                // 荣耀
+                HONOR_APPID  : "",
+        ]
 
         ndk { abiFilters "arm64-v8a", "x86_64" }
     }
@@ -68,6 +98,15 @@ dependencies {
     // Firebase
     implementation platform("com.google.firebase:firebase-bom:33.7.0")
     implementation "com.google.firebase:firebase-messaging"
+
+    // 极光厂商通道：App 被杀后由系统推送进程送达，微信用的就是这条路
+    implementation 'cn.jiguang.sdk.plugin:huawei:6.3.1'
+    implementation 'cn.jiguang.sdk.plugin:xiaomi:6.3.1'
+    implementation 'cn.jiguang.sdk.plugin:oppo:6.3.1'
+    implementation 'cn.jiguang.sdk.plugin:vivo:6.3.1'
+    implementation 'cn.jiguang.sdk.plugin:honor:6.3.1'
+    // OPPO 通道需要，其他通道也会用到
+    implementation 'com.google.code.gson:gson:2.10.1'
 }
 
 static def buildTime() {

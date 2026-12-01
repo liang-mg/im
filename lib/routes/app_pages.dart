@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 
 import '../pages/chat/chat_binding.dart';
+import '../pages/chat/chat_history_search/chat_history_search_binding.dart';
+import '../pages/chat/chat_history_search/chat_history_search_view.dart';
 import '../pages/chat/chat_setup/chat_setup_binding.dart';
 import '../pages/chat/chat_setup/chat_setup_view.dart';
 import '../pages/chat/chat_view.dart';
@@ -14,6 +16,8 @@ import '../pages/chat/group_setup/group_qrcode/group_qrcode_binding.dart';
 import '../pages/chat/group_setup/group_qrcode/group_qrcode_view.dart';
 import '../pages/chat/group_setup/group_setup_binding.dart';
 import '../pages/chat/group_setup/group_setup_view.dart';
+import '../pages/chat/group_setup/search_group_member/search_group_member_binding.dart';
+import '../pages/chat/group_setup/search_group_member/search_group_member_view.dart';
 import '../pages/contacts/add_by_search/add_by_search_binding.dart';
 import '../pages/contacts/add_by_search/add_by_search_view.dart';
 import '../pages/contacts/add_method/add_method_binding.dart';
@@ -131,6 +135,11 @@ class AppPages {
       popGesture: false,
     ),
     _pageBuilder(
+      name: AppRoutes.chatHistorySearch,
+      page: () => ChatHistorySearchPage(),
+      binding: ChatHistorySearchBinding(),
+    ),
+    _pageBuilder(
       name: AppRoutes.addContactsMethod,
       page: () => AddContactsMethodPage(),
       binding: AddContactsMethodBinding(),
@@ -214,6 +223,11 @@ class AppPages {
       name: AppRoutes.groupMemberList,
       page: () => GroupMemberListPage(),
       binding: GroupMemberListBinding(),
+    ),
+    _pageBuilder(
+      name: AppRoutes.searchGroupMember,
+      page: () => SearchGroupMemberPage(),
+      binding: SearchGroupMemberBinding(),
     ),
     _pageBuilder(
       name: AppRoutes.groupQrcode,

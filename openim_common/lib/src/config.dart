@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -54,9 +55,18 @@ class Config {
   static const webServerKey = 'webServerKey';
   static const locationHost = 'http://location.your-domain';
 
-  static OfflinePushInfo get offlinePushInfo => OfflinePushInfo(
-        title: _appName,
-        desc: StrRes.offlineMessage,
+  /// 极光 AppKey，必须与服务端 openim-push.yml 的 jpush.appKey 一致
+  static const jpushAppKey = '86d97beaee0829de7841265e';
+
+  static OfflinePushInfo get offlinePushInfo => offlinePushInfoOf();
+
+  /// 发消息时带上会话 ID：服务端会把它塞进极光通知的 extras.ex，
+  /// 点通知后客户端解析出来才知道跳哪个会话。
+  static OfflinePushInfo offlinePushInfoOf({String? conversationID, String? title, String? desc}) =>
+      OfflinePushInfo(
+        title: IMUtils.emptyStrToNull(title) ?? _appName,
+        desc: IMUtils.emptyStrToNull(desc) ?? StrRes.offlineMessage,
+        ex: null == conversationID ? null : jsonEncode({'conversationID': conversationID}),
         iOSBadgeCount: true,
         iOSPushSound: 'default',
       );
@@ -64,7 +74,9 @@ class Config {
   static const friendScheme = "io.openim.app/addFriend/";
   static const groupScheme = "io.openim.app/joinGroup/";
 
-  static const _host = "your-server-ip or your-domain";
+  /// 部署服务器域名：所有服务（IM API/WS、Chat 业务 API、对象存储）走该域名的同源 HTTPS 转发，
+  /// 与 Web 端 im.9ty.lol 的 nginx 配置一致（/api、/msg_gateway、/chat、/oss）。
+  static const _host = "im.9ty.lol";
 
   static const _ipRegex = '((2[0-4]\\d|25[0-5]|[01]?\\d\\d?)\\.){3}(2[0-4]\\d|25[0-5]|[01]?\\d\\d?)';
 

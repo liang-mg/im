@@ -111,6 +111,8 @@ class HomeLogic extends SuperController {
     getUnhandledFriendApplicationCount();
     getUnhandledGroupApplicationCount();
     cacheLogic.initCallRecords();
+    // 冷启动点通知进来的，等首页建好再跳对应会话
+    PushController.consumePendingConversation();
     super.onReady();
   }
 

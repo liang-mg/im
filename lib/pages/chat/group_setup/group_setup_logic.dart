@@ -16,7 +16,9 @@ import '../../contacts/select_contacts/select_contacts_logic.dart';
 import '../../conversation/conversation_logic.dart';
 import '../chat_logic.dart';
 import 'edit_name/edit_name_logic.dart';
+import 'group_announcement/group_announcement_page.dart';
 import 'group_member_list/group_member_list_logic.dart';
+import 'group_remark/group_remark_page.dart';
 
 class GroupSetupLogic extends GetxController {
   final imLogic = Get.find<IMController>();
@@ -38,6 +40,11 @@ class GroupSetupLogic extends GetxController {
   final lock = Lock();
   final isJoinedGroup = false.obs;
   final avatar = Rx<File?>(null);
+
+  /// 本地群聊设置
+  final isSavedToContacts = false.obs;
+  final showMemberNickname = true.obs;
+  final groupRemark = ''.obs;
 
   @override
   void onInit() async {
@@ -135,7 +142,15 @@ class GroupSetupLogic extends GetxController {
   @override
   void onReady() {
     _checkIsJoinedGroup();
+    _loadLocalSettings();
     super.onReady();
+  }
+
+  void _loadLocalSettings() {
+    final gid = groupInfo.value.groupID;
+    isSavedToContacts.value = DataSp.isGroupSavedToContacts(gid);
+    showMemberNickname.value = DataSp.isGroupShowMemberNickname(gid);
+    groupRemark.value = DataSp.getGroupRemark(gid) ?? '';
   }
 
   @override
@@ -225,7 +240,8 @@ class GroupSetupLogic extends GetxController {
       val?.faceURL = value.faceURL;
       val?.notification = value.notification;
       val?.introduction = value.introduction;
-      val?.memberCount = value.memberCount;
+      // 部分服务端版本 memberCount 返回空，别把已知人数覆盖成 0
+      if ((value.memberCount ?? 0) > 0) val?.memberCount = value.memberCount;
       val?.ownerUserID = value.ownerUserID;
       val?.status = value.status;
       val?.needVerification = value.needVerification;
@@ -280,6 +296,98 @@ class GroupSetupLogic extends GetxController {
       ));
 
   void viewGroupQrcode() => AppNavigator.startGroupQrcode();
+
+  bool get isPinned => conversationInfo.value.isPinned == true;
+
+  void modifyGroupNamePress() => modifyGroupName(groupInfo.value.faceURL);
+
+  /// 查看/编辑群公告
+  void viewAnnouncement() async {
+    final result = await Get.to<String>(
+      () => GroupAnnouncementPage(
+        groupID: groupInfo.value.groupID,
+        notification: groupInfo.value.notification,
+        canEdit: isOwnerOrAdmin,
+      ),
+    );
+    if (result is String && result.isNotEmpty) {
+      groupInfo.update((val) => val?.notification = result);
+      IMViews.showToast('群公告已更新');
+    }
+  }
+
+  /// 修改我在本群的昵称
+  void modifyMyNickname() => AppNavigator.startEditGroupName(
+        type: EditNameType.myGroupMemberNickname,
+      );
+
+  /// 群备注（本地保存，仅自己可见）
+  void modifyRemark() async {
+    final result = await Get.to<String>(
+      () => GroupRemarkPage(
+        groupName: groupInfo.value.groupName ?? '',
+        faceURL: groupInfo.value.faceURL,
+        remark: groupRemark.value,
+      ),
+    );
+    if (null == result) return;
+    groupRemark.value = result;
+    await DataSp.putGroupRemark(groupInfo.value.groupID, result);
+    if (result.isNotEmpty) IMViews.showToast(StrRes.saveSuccessfully);
+  }
+
+  /// 消息免打扰（0 正常，2 接收在线消息但不推送）
+  void switchNotDisturb(bool on) {
+    OpenIM.iMManager.conversationManager
+        .setConversation(
+          conversationInfo.value.conversationID,
+          ConversationReq(recvMsgOpt: on ? 2 : 0),
+        )
+        .then((_) {
+      conversationInfo.update((val) => val?.recvMsgOpt = on ? 2 : 0);
+    });
+  }
+
+  /// 置顶/取消置顶会话
+  void switchPinned(bool on) {
+    OpenIM.iMManager.conversationManager
+        .pinConversation(
+          conversationID: conversationInfo.value.conversationID,
+          isPinned: on,
+        )
+        .then((_) {
+      conversationInfo.update((val) => val?.isPinned = on);
+    });
+  }
+
+  /// 保存到通讯录（本地标记）
+  void switchSaveToContacts(bool on) {
+    isSavedToContacts.value = on;
+    DataSp.putGroupSavedToContacts(groupInfo.value.groupID, on);
+  }
+
+  /// 聊天页是否显示群成员昵称
+  void switchShowMemberNickname(bool on) {
+    showMemberNickname.value = on;
+    DataSp.putGroupShowMemberNickname(groupInfo.value.groupID, on);
+  }
+
+  /// 查找聊天内容
+  void findChatContent() => AppNavigator.startChatHistorySearch(
+        conversationInfo: conversationInfo.value,
+      );
+
+  /// 搜索群成员
+  void searchMember() => AppNavigator.startSearchGroupMember(
+        groupInfo: groupInfo.value,
+        opType: GroupMemberOpType.view,
+      );
+
+  /// 群成员数：服务端字段可能为 0，回退到本地已加载的成员数
+  int get displayMemberCount {
+    final count = groupInfo.value.memberCount ?? 0;
+    return count > memberList.length ? count : memberList.length;
+  }
 
   void viewGroupMembers() => AppNavigator.startGroupMemberList(
         groupInfo: groupInfo.value,

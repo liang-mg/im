@@ -190,9 +190,16 @@ class _InputBoxState extends State<InputBox> {
   }
 
   void _onChanged() {
+    if (!mounted) return;
     setState(() {
-      _showClearBtn = widget.controller!.text.isNotEmpty;
+      _showClearBtn = widget.controller?.text.isNotEmpty ?? false;
     });
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_onChanged);
+    super.dispose();
   }
 
   void _toggleEye() {

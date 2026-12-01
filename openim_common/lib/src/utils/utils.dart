@@ -145,7 +145,8 @@ class IMUtils {
   static bool isNotNullEmptyStr(String? str) => null != str && "" != str.trim();
 
   static bool isChinaMobile(String mobile) {
-    RegExp exp = RegExp(r'^((13[0-9])|(14[0-9])|(15[0-9])|(16[0-9])|(17[0-9])|(18[0-9])|(19[0-9]))\d{8}$');
+    // 放开 12 号段，用于测试账号（如 12345678001）
+    RegExp exp = RegExp(r'^((12[0-9])|(13[0-9])|(14[0-9])|(15[0-9])|(16[0-9])|(17[0-9])|(18[0-9])|(19[0-9]))\d{8}$');
     return exp.hasMatch(mobile);
   }
 
@@ -246,11 +247,12 @@ class IMUtils {
   }
 
   static int getPlatform() {
-    final context = Get.context!;
+    // 固定按手机平台号签发/初始化，避免模拟器被误判为平板（8/9）
+    // 导致 token 的 platformID 与 SDK 初始化不一致，服务端报 1502 TokenInvalidError
     if (Platform.isAndroid) {
-      return context.isTablet ? 8 : 2;
+      return 2;
     } else {
-      return context.isTablet ? 9 : 1;
+      return 1;
     }
   }
 
@@ -686,8 +688,32 @@ class IMUtils {
         case MessageType.text:
           content = message.textElem!.content!;
           break;
+        case MessageType.atText:
+          content = message.atTextElem?.text ?? '';
+          break;
         case MessageType.picture:
           content = '[${StrRes.picture}]';
+          break;
+        case MessageType.voice:
+          final voiceDuration = message.soundElem?.duration ?? 0;
+          content = voiceDuration > 0 ? '[${StrRes.voice}] $voiceDuration"' : '[${StrRes.voice}]';
+          break;
+        case MessageType.video:
+          content = '[${StrRes.video}]';
+          break;
+        case MessageType.file:
+          content = '[${StrRes.file}] ${message.fileElem?.fileName ?? ''}';
+          break;
+        case MessageType.location:
+          final desc = parseLocationDescription(
+            message.locationElem?.description,
+          );
+          content = desc.$1.isEmpty
+              ? '[${StrRes.location}]'
+              : '[${StrRes.location}] ${desc.$1}';
+          break;
+        case MessageType.card:
+          content = '[${StrRes.carte}]';
           break;
         case MessageType.custom:
           var data = message.customElem!.data;
@@ -695,6 +721,11 @@ class IMUtils {
           var customType = map['customType'];
 
           switch (customType) {
+            case CustomMessageType.call:
+              // 通话记录：复用 parseCustomMessage 里的状态文案
+              final info = parseCustomMessage(message);
+              content = info?['content'] ?? '[${StrRes.callRecords}]';
+              break;
             case CustomMessageType.blockedByFriend:
               content = StrRes.blockedByFriendHint;
               break;
@@ -738,9 +769,9 @@ class IMUtils {
             switch (customType) {
               case CustomMessageType.call:
                 {
-                  final duration = map['data']['duration'];
-                  final state = map['data']['state'];
-                  final type = map['data']['type'];
+                  final duration = map['data']?['duration'] ?? 0;
+                  final state = map['data']?['state'];
+                  final type = map['data']?['type'] ?? '';
                   String? content;
                   switch (state) {
                     case 'beHangup':
@@ -775,8 +806,14 @@ class IMUtils {
                       'content': content,
                     };
                   }
+                  // 未覆盖的通话状态（join/connecting 等）也给一条兜底文案，
+                  // 避免聊天里出现「暂不支持的消息类型」
+                  return {
+                    'viewType': CustomMessageType.call,
+                    'type': type,
+                    'content': '[${StrRes.callRecords}]',
+                  };
                 }
-                break;
               case CustomMessageType.emoji:
                 map['data']['viewType'] = CustomMessageType.emoji;
                 return map['data'];
@@ -1010,6 +1047,21 @@ class IMUtils {
     }
   }
 
+  /// 位置消息的描述按「标题\n地址」编码，返回 (标题, 地址)
+  /// 兼容只有一行文本的历史数据
+  static (String, String) parseLocationDescription(String? description) {
+    final text = (description ?? '').trim();
+    if (text.isEmpty) return ('', '');
+    final lines = text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return ('', '');
+    if (lines.length == 1) return (lines.first, '');
+    return (lines.first, lines.sublist(1).join(' '));
+  }
+
   static void parseClickEvent(
     Message message, {
     Function(UserInfo userInfo)? onViewUserInfo,
@@ -1021,6 +1073,19 @@ class IMUtils {
       );
     } else if (message.contentType == MessageType.file) {
       previewFile(message);
+    } else if (message.contentType == MessageType.location) {
+      final ele = message.locationElem;
+      if (null != ele) {
+        final desc = parseLocationDescription(ele.description);
+        Get.to(
+          () => MapView(
+            latitude: ele.latitude ?? 0,
+            longitude: ele.longitude ?? 0,
+            address1: desc.$1.isEmpty ? StrRes.location : desc.$1,
+            address2: desc.$2,
+          ),
+        );
+      }
     }
   }
 
