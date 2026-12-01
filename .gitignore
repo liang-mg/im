@@ -407,3 +407,15 @@ config/config.yaml
 
 # WorkBuddy workspace data
 /.workbuddy/
+
+# Local secrets and deployment records (never push to public repo)
+.env
+.env.*
+config/openim-push.yml
+chat-rpc-chat-fixed.yml
+docker-compose.yaml.bak-*
+bt.mjs
+DEPLOY-RECORD-*.md
+宝塔部署教程-*.md
+工作日报-2026*.md
+screen-check.png
