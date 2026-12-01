@@ -1,4 +1,4 @@
-import { MessageType, SdkEvent } from "@openim/wasm-client-sdk";
+import { MessageType, SdkEvent, SessionType } from "@openim/wasm-client-sdk";
 import {
   GroupItem,
   MessageItem,
@@ -104,28 +104,56 @@ const TopSearchBar = () => {
         ) {
           return;
         }
-        const customData = JSON.parse(message.customElem.data) as unknown;
+        let customData: unknown;
+        try {
+          customData = JSON.parse(message.customElem.data) as unknown;
+        } catch {
+          console.warn("[rtc] 跳过非法 JSON 自定义消息", message.clientMsgID);
+          return;
+        }
         if (isCallingInviteData(customData)) rtcInvite = customData.data;
       });
       if (rtcInvite) {
         const invitation = rtcInvite;
-        void getBusinessUserInfo([invitation.inviterUserID]).then(
-          ({ data: { users } }) => {
-            if (users.length === 0) return;
-            setInviteData({
-              invitation,
-              participant: {
-                userInfo: {
-                  nickname: users[0].nickname,
-                  faceURL: users[0].faceURL,
-                  userID: users[0].userID,
-                  ex: "",
-                },
+        const isGroupCall =
+          invitation.sessionType === SessionType.Group && Boolean(invitation.groupID);
+        // 所有参会人：主叫 + 被叫，用于群通话多人头像
+        const allUserIDs = [
+          invitation.inviterUserID,
+          ...(invitation.inviteeUserIDList ?? []),
+        ].filter((id, idx, arr) => id && arr.indexOf(id) === idx);
+
+        void getBusinessUserInfo(allUserIDs).then(({ data: { users } }) => {
+          if (users.length === 0) return;
+          const nextInviteData: InviteData = {
+            invitation,
+            participant: {
+              userInfo: {
+                nickname: users[0].nickname,
+                faceURL: users[0].faceURL,
+                userID: users[0].userID,
+                ex: "",
               },
-            });
-            rtcRef.current?.openOverlay();
-          },
-        );
+            },
+          };
+          if (isGroupCall && invitation.groupID) {
+            const group = useContactStore
+              .getState()
+              .groupList.find((item) => item.groupID === invitation.groupID);
+            nextInviteData.groupInfo = {
+              groupName: group?.groupName ?? "",
+              faceURL: group?.faceURL ?? "",
+            };
+            nextInviteData.participants = users.map((user) => ({
+              userID: user.userID,
+              nickname: user.nickname,
+              faceURL: user.faceURL,
+              ex: "",
+            }));
+          }
+          setInviteData(nextInviteData);
+          rtcRef.current?.openOverlay();
+        });
       }
     };
 

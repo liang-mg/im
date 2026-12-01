@@ -90,6 +90,55 @@ export function useHistoryMessageList() {
     };
   }, [latestLoadState]);
 
+  // 清空聊天记录后重置本地列表
+  useEffect(() => {
+    const resetList = () => {
+      setLoadState(INITIAL_LOAD_STATE);
+    };
+    emitter.on("CLEAR_CHAT_HISTORY", resetList);
+    return () => {
+      emitter.off("CLEAR_CHAT_HISTORY", resetList);
+    };
+  }, []);
+
+  // 从聊天记录搜索结果跳回原消息：不在当前已加载列表里就向前翻历史
+  useEffect(() => {
+    const jumpToMessage = async (params: {
+      conversationID: string;
+      clientMsgID: string;
+    }) => {
+      if (params.conversationID !== latestConversationID.current) return;
+
+      const isLoaded = () =>
+        latestLoadState.current.messageList.some(
+          (item) => item.clientMsgID === params.clientMsgID,
+        );
+
+      if (isLoaded()) {
+        emitter.emit("LOCATE_MESSAGE", params.clientMsgID);
+        return;
+      }
+
+      for (let i = 0; i < 20 && latestLoadState.current.hasMoreOld; i++) {
+        await getMoreOldMessages();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (isLoaded()) break;
+      }
+
+      if (isLoaded()) {
+        emitter.emit("LOCATE_MESSAGE", params.clientMsgID);
+      }
+    };
+
+    const onJumpToMessage = (params: { conversationID: string; clientMsgID: string }) =>
+      void jumpToMessage(params);
+
+    emitter.on("JUMP_TO_MESSAGE", onJumpToMessage);
+    return () => {
+      emitter.off("JUMP_TO_MESSAGE", onJumpToMessage);
+    };
+  }, [getMoreOldMessages, latestConversationID, latestLoadState]);
+
   return {
     SPLIT_COUNT,
     loadState,

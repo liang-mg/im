@@ -17,6 +17,14 @@
     .suffix {
       @apply ml-3 flex items-center;
     }
+
+    .read-status {
+      @apply mt-1 text-right text-xs text-[var(--sub-text)];
+    }
+
+    .read-status-unread {
+      @apply text-[var(--primary)];
+    }
   }
 
   .menu-wrap {

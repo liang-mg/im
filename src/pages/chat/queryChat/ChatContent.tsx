@@ -1,6 +1,6 @@
 import { Layout, Spin } from "antd";
 import clsx from "clsx";
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 
 import { SystemMessageTypes } from "@/constants/im";
@@ -13,7 +13,9 @@ import { useHistoryMessageList } from "./useHistoryMessageList";
 
 const ChatContent = () => {
   const virtuoso = useRef<VirtuosoHandle>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout>>();
   const selfUserID = useUserStore((state) => state.selfInfo.userID);
+  const [highlightID, setHighlightID] = useState<string>();
 
   const scrollToBottom = () => {
     setTimeout(() => {
@@ -34,6 +36,29 @@ const ChatContent = () => {
       emitter.off("CHAT_LIST_SCROLL_TO_BOTTOM", scrollToBottom);
     };
   }, []);
+
+  useEffect(() => {
+    const locateMessage = (clientMsgID: string) => {
+      const index = loadState.messageList.findIndex(
+        (item) => item.clientMsgID === clientMsgID,
+      );
+      if (index < 0) return;
+      virtuoso.current?.scrollToIndex({
+        index,
+        align: "center",
+        behavior: "smooth",
+      });
+      setHighlightID(clientMsgID);
+      clearTimeout(highlightTimer.current);
+      highlightTimer.current = setTimeout(() => setHighlightID(undefined), 2500);
+    };
+    emitter.on("LOCATE_MESSAGE", locateMessage);
+    return () => {
+      emitter.off("LOCATE_MESSAGE", locateMessage);
+    };
+  }, [loadState.messageList]);
+
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
 
   const loadMoreMessage = () => {
     if (!loadState.hasMoreOld || moreOldLoading) return;
@@ -74,25 +99,27 @@ const ChatContent = () => {
               ) : null,
           }}
           computeItemKey={(_, item) => item.clientMsgID}
-          itemContent={(_, message) => {
-            if (SystemMessageTypes.includes(message.contentType)) {
-              return (
+          itemContent={(_, message) => (
+            <div
+              className={clsx(
+                highlightID === message.clientMsgID && "message-locate-highlight",
+              )}
+            >
+              {SystemMessageTypes.includes(message.contentType) ? (
                 <NotificationMessage key={message.clientMsgID} message={message} />
-              );
-            }
-            const isSender = selfUserID === message.sendID;
-            return (
-              <MessageItem
-                key={message.clientMsgID}
-                conversationID={conversationID}
-                message={message}
-                messageUpdateFlag={`${message.senderNickname ?? ""}${
-                  message.senderFaceUrl ?? ""
-                }`}
-                isSender={isSender}
-              />
-            );
-          }}
+              ) : (
+                <MessageItem
+                  key={message.clientMsgID}
+                  conversationID={conversationID}
+                  message={message}
+                  messageUpdateFlag={`${message.senderNickname ?? ""}${
+                    message.senderFaceUrl ?? ""
+                  }`}
+                  isSender={selfUserID === message.sendID}
+                />
+              )}
+            </div>
+          )}
         />
       )}
     </Layout.Content>

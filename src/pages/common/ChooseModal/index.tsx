@@ -31,11 +31,18 @@ export type ChooseModalType =
   | "INVITE_TO_GROUP"
   | "KICK_FORM_GROUP"
   | "TRANSFER_IN_GROUP"
-  | "SELECT_USER";
+  | "SELECT_USER"
+  | "GROUP_VOICE_CALL"
+  | "ADD_RTC_MEMBER";
 
 export interface SelectUserExtraData {
   notConversation: boolean;
   list: CheckListItem[];
+}
+
+/** 群通话选人弹窗附带的类型：语音/视频，默认语音 */
+export interface GroupCallExtraData {
+  mediaType?: "audio" | "video";
 }
 
 const isSelectUserExtraData = (value: unknown): value is SelectUserExtraData => {
@@ -61,6 +68,8 @@ const titleMap = {
   KICK_FORM_GROUP: t("placeholder.kickMember"),
   TRANSFER_IN_GROUP: t("placeholder.transferGroup"),
   SELECT_USER: t("placeholder.selectUser"),
+  GROUP_VOICE_CALL: t("placeholder.voiceCall"),
+  ADD_RTC_MEMBER: t("placeholder.addMember"),
 };
 
 i18n.on("languageChanged", () => {
@@ -69,10 +78,17 @@ i18n.on("languageChanged", () => {
   titleMap.KICK_FORM_GROUP = t("placeholder.kickMember");
   titleMap.TRANSFER_IN_GROUP = t("placeholder.transferGroup");
   titleMap.SELECT_USER = t("placeholder.selectUser");
+  titleMap.GROUP_VOICE_CALL = t("placeholder.voiceCall");
+  titleMap.ADD_RTC_MEMBER = t("placeholder.addMember");
 });
 
 const onlyOneTypes = ["TRANSFER_IN_GROUP"];
-const onlyMemberTypes = ["KICK_FORM_GROUP", "TRANSFER_IN_GROUP"];
+const onlyMemberTypes = [
+  "KICK_FORM_GROUP",
+  "TRANSFER_IN_GROUP",
+  "GROUP_VOICE_CALL",
+  "ADD_RTC_MEMBER",
+];
 
 const ChooseModal: ForwardRefRenderFunction<OverlayVisibleHandle, IChooseModalProps> = (
   { state: { type, extraData } },
@@ -231,6 +247,26 @@ export const ChooseContact: FC<ChooseContactProps> = ({
             choosedList,
           });
           break;
+        case "GROUP_VOICE_CALL": {
+          const userIDList = choosedList.flatMap((item) =>
+            item.userID ? [item.userID] : [],
+          );
+          const mediaType =
+            typeof extraData === "object" &&
+            extraData !== null &&
+            (extraData as GroupCallExtraData).mediaType === "video"
+              ? "video"
+              : "audio";
+          emit("GROUP_VOICE_CALL_INVITE", { userIDList, mediaType });
+          break;
+        }
+        case "ADD_RTC_MEMBER": {
+          const userIDList = choosedList.flatMap((item) =>
+            item.userID ? [item.userID] : [],
+          );
+          emit("ADD_RTC_MEMBER_INVITE", { userIDList });
+          break;
+        }
         default:
           break;
       }

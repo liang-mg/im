@@ -14,11 +14,13 @@ import { pushNewMessage, updateOneMessage } from "../useHistoryMessageList";
 export type SendMessageParams = Partial<Omit<SdkSendMessageParams, "message">> & {
   message: MessageItem;
   needPush?: boolean;
+  /** 图片已在服务器上（如收藏表情包），发送时跳过二次 OSS 上传 */
+  notOss?: boolean;
 };
 
 export function useSendMessage() {
   const sendMessage = useCallback(
-    async ({ recvID, groupID, message, needPush }: SendMessageParams) => {
+    async ({ recvID, groupID, message, needPush, notOss }: SendMessageParams) => {
       const currentConversation = useConversationStore.getState().currentConversation;
       const sourceID = recvID || groupID;
       const inCurrentConversation =
@@ -39,9 +41,11 @@ export function useSendMessage() {
       };
 
       try {
-        const { data: successMessage } = await IMSDK.sendMessage(options);
+        const sendFn = notOss ? IMSDK.sendMessageNotOss : IMSDK.sendMessage;
+        const { data: successMessage } = await sendFn(options);
         updateOneMessage(successMessage);
       } catch (error) {
+        console.error("[sendMessage] 发送失败", error);
         updateOneMessage({
           ...message,
           status: MessageStatus.Failed,

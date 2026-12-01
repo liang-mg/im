@@ -7,12 +7,14 @@ import {
   forwardRef,
   ForwardRefRenderFunction,
   memo,
+  useCallback,
   useImperativeHandle,
   useRef,
 } from "react";
 
 export type CKEditorRef = {
   focus: (moveToEnd?: boolean) => void;
+  insertText: (text: string) => void;
 };
 
 interface CKEditorProps {
@@ -44,7 +46,7 @@ const Index: ForwardRefRenderFunction<CKEditorRef, CKEditorProps> = (
 ) => {
   const ckEditor = useRef<ClassicEditor | null>(null);
 
-  const focus = (moveToEnd = false) => {
+  const focus = useCallback((moveToEnd = false) => {
     const editor = ckEditor.current;
 
     if (editor) {
@@ -60,7 +62,7 @@ const Index: ForwardRefRenderFunction<CKEditorRef, CKEditorProps> = (
       }
       view.focus();
     }
-  };
+  }, []);
 
   const listenKeydown = (editor: ClassicEditor) => {
     editor.editing.view.document.on(
@@ -88,12 +90,27 @@ const Index: ForwardRefRenderFunction<CKEditorRef, CKEditorProps> = (
     );
   };
 
+  const insertText = useCallback(
+    (text: string) => {
+      const editor = ckEditor.current;
+      if (!editor) return;
+      focus(true);
+      const position = editor.model.document.selection.getFirstPosition();
+      if (!position) return;
+      editor.model.change((writer) => {
+        writer.insertText(text, position);
+      });
+    },
+    [focus],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
       focus,
+      insertText,
     }),
-    [],
+    [focus, insertText],
   );
 
   return (

@@ -36,3 +36,8 @@ yarn.lock
 # sdk core
 open-im-sdk-core.*
 OpenIM_*
+
+# Local backups and probes (do not push)
+.env.bak-*
+.probe.txt
+dist-electron.bak/

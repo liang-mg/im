@@ -279,3 +279,29 @@
     }
   }
 }
+
+.group-setting-menu.ant-dropdown-menu {
+  padding: 8px 0;
+  min-width: 240px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+  .ant-dropdown-menu-item {
+    min-height: 50px;
+    padding: 12px 20px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--base-black);
+
+    &.ant-dropdown-menu-item-selected,
+    &:hover {
+      background: transparent !important;
+      color: var(--base-black);
+    }
+
+    .anticon-check {
+      color: var(--primary);
+      font-size: 16px;
+    }
+  }
+}

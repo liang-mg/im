@@ -1,9 +1,9 @@
 import { useLatest } from "ahooks";
 import { Button } from "antd";
 import { t } from "i18next";
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 
-import CKEditor from "@/components/CKEditor";
+import CKEditor, { CKEditorRef } from "@/components/CKEditor";
 import { getCleanText } from "@/components/CKEditor/utils";
 import i18n from "@/i18n";
 import { IMSDK } from "@/layout/MainContentWrap";
@@ -25,8 +25,10 @@ i18n.on("languageChanged", () => {
 const ChatFooter = () => {
   const [html, setHtml] = useState("");
   const latestHtml = useLatest(html);
+  const editorRef = useRef<CKEditorRef>(null);
 
-  const { getImageMessage } = useFileMessage();
+  const { getImageMessage, getVideoMessage, getFileMessage, getStickerMessage } =
+    useFileMessage();
   const { sendMessage } = useSendMessage();
 
   const onChange = (value: string) => {
@@ -44,9 +46,17 @@ const ChatFooter = () => {
   return (
     <footer className="relative h-full bg-white py-px">
       <div className="flex h-full flex-col border-t border-t-[var(--gap-text)]">
-        <SendActionBar sendMessage={sendMessage} getImageMessage={getImageMessage} />
+        <SendActionBar
+          sendMessage={sendMessage}
+          getImageMessage={getImageMessage}
+          getVideoMessage={getVideoMessage}
+          getFileMessage={getFileMessage}
+          getStickerMessage={getStickerMessage}
+          insertEmoji={(emoji) => editorRef.current?.insertText(emoji)}
+        />
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <CKEditor
+            ref={editorRef}
             value={html}
             onEnter={() => void enterToSend()}
             onChange={onChange}

@@ -31,4 +31,8 @@ export enum CustomType {
   CallingReject = 202,
   CallingCancel = 203,
   CallingHungup = 204,
+  /** 通话记录：对齐 flutter CustomMessageType.call */
+  CallRecord = 901,
+  /** 旧版本写入的通话记录，仅用于解析兼容 */
+  CallRecordLegacy = 205,
 }

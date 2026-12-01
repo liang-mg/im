@@ -6,16 +6,23 @@ import { memo, useEffect, useRef } from "react";
 
 import group_member from "@/assets/images/chatHeader/group_member.png";
 import launch_group from "@/assets/images/chatHeader/launch_group.png";
+import search_history from "@/assets/images/chatHeader/search_history.png";
 import settings from "@/assets/images/chatHeader/settings.png";
 import OIMAvatar from "@/components/OIMAvatar";
 import { OverlayVisibleHandle } from "@/hooks/useOverlayVisible";
 import { useConversationStore, useUserStore } from "@/store";
 import { emit } from "@/utils/events";
 
+import ChatHistory from "../ChatHistory";
 import GroupSetting from "../GroupSetting";
 import SingleSetting from "../SingleSetting";
 
 const menuList = [
+  {
+    title: t("placeholder.historyList"),
+    icon: search_history,
+    idx: 3,
+  },
   {
     title: t("placeholder.createGroup"),
     icon: launch_group,
@@ -34,14 +41,16 @@ const menuList = [
 ];
 
 i18n.on("languageChanged", () => {
-  menuList[0].title = t("placeholder.createGroup");
-  menuList[1].title = t("placeholder.invitation");
-  menuList[2].title = t("placeholder.setting");
+  menuList[0].title = t("placeholder.historyList");
+  menuList[1].title = t("placeholder.createGroup");
+  menuList[2].title = t("placeholder.invitation");
+  menuList[3].title = t("placeholder.setting");
 });
 
 const ChatHeader = () => {
   const singleSettingRef = useRef<OverlayVisibleHandle>(null);
   const groupSettingRef = useRef<OverlayVisibleHandle>(null);
+  const chatHistoryRef = useRef<OverlayVisibleHandle>(null);
 
   const currentConversation = useConversationStore(
     (state) => state.currentConversation,
@@ -64,6 +73,9 @@ const ChatHeader = () => {
     if (groupSettingRef.current?.isOverlayOpen) {
       groupSettingRef.current?.closeOverlay();
     }
+    if (chatHistoryRef.current?.isOverlayOpen) {
+      chatHistoryRef.current?.closeOverlay();
+    }
   }, [currentConversation?.conversationID]);
 
   const menuClick = (idx: number) => {
@@ -83,6 +95,9 @@ const ChatHeader = () => {
         } else {
           singleSettingRef.current?.openOverlay();
         }
+        break;
+      case 3:
+        chatHistoryRef.current?.openOverlay();
         break;
       default:
         break;
@@ -142,6 +157,7 @@ const ChatHeader = () => {
       </div>
       <SingleSetting ref={singleSettingRef} />
       <GroupSetting ref={groupSettingRef} />
+      <ChatHistory ref={chatHistoryRef} />
     </Layout.Header>
   );
 };

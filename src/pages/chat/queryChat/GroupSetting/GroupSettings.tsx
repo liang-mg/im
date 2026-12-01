@@ -1,5 +1,6 @@
-import { RightOutlined } from "@ant-design/icons";
-import { Button, Divider, Upload, UploadProps } from "antd";
+import { CheckOutlined, RightOutlined } from "@ant-design/icons";
+import { AllowType, GroupVerificationType } from "@openim/wasm-client-sdk";
+import { Button, Divider, Dropdown, Upload, UploadProps } from "antd";
 import clsx from "clsx";
 import { t } from "i18next";
 import { memo, useCallback } from "react";
@@ -16,7 +17,9 @@ import { emit } from "@/utils/events";
 import { uploadFile } from "@/utils/imCommon";
 
 import GroupMemberRow from "./GroupMemberRow";
-import { useGroupSettings } from "./useGroupSettings";
+import { type PermissionField, useGroupSettings } from "./useGroupSettings";
+
+const DIVIDER = <Divider className="m-0 border-4 border-[#F4F5F7]" />;
 
 const GroupSettings = ({
   updateTravel,
@@ -27,8 +30,23 @@ const GroupSettings = ({
 }) => {
   const { isNomal, isOwner, isAdmin, isJoinGroup } = useCurrentMemberRole();
 
-  const { currentGroupInfo, updateGroupInfo, tryQuitGroup, tryDismissGroup } =
-    useGroupSettings({ closeOverlay });
+  const {
+    currentGroupInfo,
+    myGroupNickname,
+    updateGroupInfo,
+    updateMyNickname,
+    tryPin,
+    tryNotNotify,
+    tryClearHistory,
+    updateVerification,
+    updatePermission,
+    tryAllMute,
+    isPinned,
+    isNotNotify,
+    isAllMuted,
+    tryQuitGroup,
+    tryDismissGroup,
+  } = useGroupSettings({ closeOverlay });
 
   const [, copyToClipboard] = useCopyToClipboard();
 
@@ -64,6 +82,31 @@ const GroupSettings = ({
   };
 
   const hasPermissions = isAdmin || isOwner;
+
+  const currentVerification =
+    currentGroupInfo?.needVerification ?? GroupVerificationType.ApplyNeedInviteNot;
+  const verificationItems = [
+    {
+      key: GroupVerificationType.ApplyNeedInviteNot,
+      label: t("placeholder.verificationInviteNoNeed"),
+    },
+    {
+      key: GroupVerificationType.AllNeed,
+      label: t("placeholder.verificationNeedMessage"),
+    },
+    {
+      key: GroupVerificationType.AllNot,
+      label: t("placeholder.verificationAllowAll"),
+    },
+  ];
+  const verificationLabel =
+    verificationItems.find((item) => item.key === currentVerification)?.label ??
+    verificationItems[0].label;
+
+  const lookMemberNotAllowed =
+    currentGroupInfo?.lookMemberInfo === AllowType.NotAllowed;
+  const addFriendNotAllowed =
+    currentGroupInfo?.applyMemberFriend === AllowType.NotAllowed;
 
   return (
     <div className="flex h-full flex-col">
@@ -102,7 +145,7 @@ const GroupSettings = ({
         </div>
       </div>
 
-      <Divider className="m-0 border-4 border-[#F4F5F7]" />
+      {DIVIDER}
       {currentGroupInfo && isJoinGroup && (
         <GroupMemberRow
           currentGroupInfo={currentGroupInfo}
@@ -110,9 +153,9 @@ const GroupSettings = ({
           updateTravel={updateTravel}
         />
       )}
-      <Divider className="m-0 border-4 border-[#F4F5F7]" />
+      {DIVIDER}
+      {DIVIDER}
 
-      <Divider className="m-0 border-4 border-[#F4F5F7]" />
       <SettingRow className="pb-2" title={`${t("placeholder.group")}ID`}>
         <div className="flex items-center">
           <span className="mr-1 text-xs text-[var(--sub-text)]">
@@ -135,12 +178,120 @@ const GroupSettings = ({
           {t("placeholder.workGroup")}
         </span>
       </SettingRow>
+      <SettingRow title={t("placeholder.myGroupNickname")}>
+        <EditableContent
+          className="!ml-0"
+          textClassName="text-xs text-[var(--sub-text)]"
+          value={myGroupNickname}
+          placeholder={t("placeholder.pleaseEnter")}
+          editable={isJoinGroup}
+          onChange={updateMyNickname}
+        />
+      </SettingRow>
 
-      <Divider className="m-0 border-4 border-[#F4F5F7]" />
+      {DIVIDER}
+
+      <SettingRow title={t("placeholder.sticky")} value={isPinned} tryChange={tryPin} />
+      <SettingRow
+        title={t("placeholder.notNotify")}
+        value={isNotNotify}
+        tryChange={tryNotNotify}
+      />
+      <SettingRow
+        title={t("placeholder.allMuted")}
+        value={isAllMuted}
+        tryChange={tryAllMute}
+        hidden={!hasPermissions}
+      />
+      <SettingRow title={t("toast.clearChatHistory")} rowClick={tryClearHistory}>
+        <RightOutlined rev={undefined} className="text-xs text-[var(--sub-text)]" />
+      </SettingRow>
+
+      {DIVIDER}
+
+      {hasPermissions && (
+        <>
+          <Dropdown
+            trigger={["click"]}
+            placement="bottomRight"
+            menu={{
+              className: "group-setting-menu",
+              selectedKeys: [String(currentVerification)],
+              items: verificationItems.map((item) => ({
+                key: String(item.key),
+                label: (
+                  <div className="flex items-center justify-between gap-8">
+                    <span>{item.label}</span>
+                    {item.key === currentVerification && (
+                      <CheckOutlined className="text-[var(--primary)]" />
+                    )}
+                  </div>
+                ),
+              })),
+              onClick: ({ key }) => {
+                void updateVerification(Number(key) as GroupVerificationType);
+              },
+            }}
+          >
+            <div className="cursor-pointer">
+              <SettingRow title={t("placeholder.groupVerification")}>
+                <div className="flex items-center text-xs text-[var(--sub-text)]">
+                  <span>{verificationLabel}</span>
+                  <RightOutlined rev={undefined} className="ml-2 text-xs" />
+                </div>
+              </SettingRow>
+            </div>
+          </Dropdown>
+
+          <Dropdown
+            trigger={["click"]}
+            placement="bottomRight"
+            menu={{
+              className: "group-setting-menu",
+              items: [
+                {
+                  key: "lookMemberInfo",
+                  label: lookMemberNotAllowed
+                    ? t("placeholder.permissionLookAllow")
+                    : t("placeholder.permissionLookNotAllow"),
+                },
+                {
+                  key: "applyMemberFriend",
+                  label: addFriendNotAllowed
+                    ? t("placeholder.permissionFriendAllow")
+                    : t("placeholder.permissionFriendNotAllow"),
+                },
+              ],
+              onClick: ({ key }) => {
+                const field = key as PermissionField;
+                const currentValue =
+                  field === "lookMemberInfo"
+                    ? currentGroupInfo?.lookMemberInfo
+                    : currentGroupInfo?.applyMemberFriend;
+                const nextValue =
+                  currentValue === AllowType.NotAllowed
+                    ? AllowType.Allowed
+                    : AllowType.NotAllowed;
+                void updatePermission(field, nextValue);
+              },
+            }}
+          >
+            <div className="cursor-pointer">
+              <SettingRow title={t("placeholder.groupMemberPermissions")}>
+                <RightOutlined
+                  rev={undefined}
+                  className="text-xs text-[var(--sub-text)]"
+                />
+              </SettingRow>
+            </div>
+          </Dropdown>
+        </>
+      )}
+
+      {DIVIDER}
 
       {isOwner && (
         <>
-          <Divider className="m-0 border-4 border-[#F4F5F7]" />
           <SettingRow
             className="cursor-pointer"
             title={t("placeholder.transferGroup")}

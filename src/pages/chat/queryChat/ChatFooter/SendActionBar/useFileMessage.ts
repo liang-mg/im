@@ -12,9 +12,9 @@ type WasmFileMessageSdk = Pick<ReturnType<typeof getSDK>, "createImageMessageByF
 const supportsWasmFileMessage = (sdk: unknown): sdk is WasmFileMessageSdk =>
   typeof (sdk as Partial<WasmFileMessageSdk>)?.createImageMessageByFile === "function";
 
-const assertMessage = (message: MessageItem | ""): MessageItem => {
+const assertMessage = (message: MessageItem | "", label = "image"): MessageItem => {
   if (!message) {
-    throw new Error("OpenIM SDK returned an empty image message");
+    throw new Error(`OpenIM SDK returned an empty ${label} message`);
   }
   return message;
 };
@@ -69,7 +69,106 @@ export function useFileMessage() {
       img.src = _URL.createObjectURL(file);
     });
 
+  const getVideoMessage = async (file: FileWithPath) => {
+    const videoType = file.type || "video/mp4";
+    const localUrl = URL.createObjectURL(file);
+
+    if (window.electronAPI) {
+      if (!file.path) {
+        throw new Error("A local file path is required in Electron");
+      }
+      const message = assertMessage(
+        (await IMSDK.createVideoMessageFromFullPath(file.path, videoType, 0, "")).data,
+        "video",
+      );
+      if (message.videoElem) message.videoElem.videoUrl = localUrl;
+      return message;
+    }
+
+    return assertMessage(
+      (
+        await IMSDK.createVideoMessageByURL({
+          videoPath: "",
+          duration: 0,
+          videoType,
+          snapshotPath: "",
+          videoUUID: uuidV4(),
+          videoUrl: localUrl,
+          videoSize: file.size,
+          snapshotUUID: uuidV4(),
+          snapshotSize: 0,
+          snapshotUrl: "",
+          snapshotWidth: 0,
+          snapshotHeight: 0,
+        })
+      ).data,
+      "video",
+    );
+  };
+
+  const getFileMessage = async (file: FileWithPath) => {
+    const localUrl = URL.createObjectURL(file);
+
+    if (window.electronAPI) {
+      if (!file.path) {
+        throw new Error("A local file path is required in Electron");
+      }
+      const message = assertMessage(
+        (await IMSDK.createFileMessageFromFullPath(file.path, file.name)).data,
+        "file",
+      );
+      if (message.fileElem) {
+        message.fileElem.sourceUrl = localUrl;
+        message.fileElem.fileSize = file.size;
+      }
+      return message;
+    }
+
+    return assertMessage(
+      (
+        await IMSDK.createFileMessageByURL({
+          filePath: "",
+          fileName: file.name,
+          uuid: uuidV4(),
+          sourceUrl: localUrl,
+          fileSize: file.size,
+          fileType: file.type,
+        })
+      ).data,
+      "file",
+    );
+  };
+
+  const getStickerMessage = async (sticker: {
+    url: string;
+    size?: number;
+    type?: string;
+  }) => {
+    const picture = {
+      uuid: uuidV4(),
+      type: sticker.type || "image/png",
+      size: sticker.size ?? 0,
+      width: 120,
+      height: 120,
+      url: sticker.url,
+    };
+    return assertMessage(
+      (
+        await IMSDK.createImageMessageByURL({
+          sourcePicture: picture,
+          bigPicture: picture,
+          snapshotPicture: picture,
+          sourcePath: "",
+        })
+      ).data,
+      "sticker",
+    );
+  };
+
   return {
     getImageMessage,
+    getVideoMessage,
+    getFileMessage,
+    getStickerMessage,
   };
 }

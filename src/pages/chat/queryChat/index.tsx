@@ -8,6 +8,7 @@ import ChatContent from "./ChatContent";
 import ChatFooter from "./ChatFooter";
 import ChatHeader from "./ChatHeader";
 import useConversationState from "./useConversationState";
+import { useGroupVoiceCall } from "./useGroupVoiceCall";
 
 export const QueryChat = () => {
   const updateCurrentConversation = useConversationStore(
@@ -15,6 +16,7 @@ export const QueryChat = () => {
   );
 
   useConversationState();
+  useGroupVoiceCall();
 
   useUnmount(() => {
     updateCurrentConversation();

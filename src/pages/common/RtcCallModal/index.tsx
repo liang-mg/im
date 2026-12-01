@@ -1,12 +1,14 @@
 import "@livekit/components-styles";
 
 import { LiveKitRoom } from "@livekit/components-react";
+import { SessionType } from "@openim/wasm-client-sdk";
 import { t } from "i18next";
 import {
   forwardRef,
   ForwardRefRenderFunction,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,7 +17,9 @@ import DraggableModalWrap from "@/components/DraggableModalWrap";
 import { CustomType } from "@/constants";
 import { OverlayVisibleHandle, useOverlayVisible } from "@/hooks/useOverlayVisible";
 import { IMSDK } from "@/layout/MainContentWrap";
+import { pushNewMessage } from "@/pages/chat/queryChat/useHistoryMessageList";
 import { useUserStore } from "@/store";
+import { insertCallRecord, insertGroupCallRecord } from "@/utils/callRecord";
 import { feedbackToast } from "@/utils/common";
 
 import { AuthData, InviteData } from "./data";
@@ -41,6 +45,43 @@ const RtcCallModal: ForwardRefRenderFunction<
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
   const isRecv = selfID !== invitation?.inviterUserID;
+  const isGroupCall =
+    invitation?.sessionType === SessionType.Group && Boolean(invitation?.groupID);
+  /** 群通话：主叫要给全部被叫逐个发信令；单聊：只有一个被叫 */
+  const signalRecvIDs = useMemo(
+    () =>
+      isGroupCall
+        ? invitation?.inviteeUserIDList ?? []
+        : (invitation?.inviteeUserIDList ?? []).slice(0, 1),
+    [invitation?.inviteeUserIDList, isGroupCall],
+  );
+
+  /** 按会话类型写记录：群聊写进群会话（sendID=发起人），单聊写进单聊会话 */
+  const writeCallRecordBySession = useCallback(
+    async (state: "timeout") => {
+      const mediaType = invitation?.mediaType === "video" ? "video" : "audio";
+      if (isGroupCall && invitation?.groupID) {
+        const message = await insertGroupCallRecord({
+          state,
+          mediaType,
+          duration: 0,
+          groupID: invitation.groupID,
+          inviterUserID: invitation?.inviterUserID ?? "",
+        });
+        if (message) pushNewMessage(message);
+        return;
+      }
+      const message = await insertCallRecord({
+        state,
+        mediaType,
+        duration: 0,
+        inviterUserID: invitation?.inviterUserID ?? "",
+        inviteeUserID: invitation?.inviteeUserIDList[0] ?? "",
+      });
+      if (message) pushNewMessage(message);
+    },
+    [invitation, isGroupCall],
+  );
 
   const clearTimer = useCallback(() => clearTimeout(timer.current), []);
 
@@ -50,24 +91,28 @@ const RtcCallModal: ForwardRefRenderFunction<
   }, [clearTimer, closeOverlay]);
 
   const sendCustomSignal = useCallback(
-    async (recvID: string, customType: CustomType) => {
+    async (recvID: string | string[], customType: CustomType) => {
+      const recvIDList = Array.isArray(recvID) ? recvID : [recvID];
       const data = {
         customType,
         data: {
           ...invitation,
         },
       };
-      const { data: message } = await IMSDK.createCustomMessage({
-        data: JSON.stringify(data),
-        extension: "",
-        description: "",
-      });
-      await IMSDK.sendMessage({
-        recvID,
-        message,
-        groupID: "",
-        isOnlineOnly: true,
-      });
+      for (const userID of recvIDList) {
+        if (!userID) continue;
+        const { data: message } = await IMSDK.createCustomMessage({
+          data: JSON.stringify(data),
+          extension: "",
+          description: "",
+        });
+        await IMSDK.sendMessage({
+          recvID: userID,
+          message,
+          groupID: "",
+          isOnlineOnly: true,
+        });
+      }
     },
     [invitation],
   );
@@ -76,31 +121,32 @@ const RtcCallModal: ForwardRefRenderFunction<
     clearTimer();
     timer.current = setTimeout(() => {
       clearTimer();
-      const recvID = invitation?.inviteeUserIDList[0];
-      if (!recvID) return;
-      void sendCustomSignal(recvID, CustomType.CallingCancel);
+      if (!signalRecvIDs.length) return;
+      void sendCustomSignal(signalRecvIDs, CustomType.CallingCancel);
+      // flutter onTimeoutCancelled：主叫侧写 timeout 记录，被叫收到 203 写 beCanceled
+      void writeCallRecordBySession("timeout");
       closeOverlay();
     }, (invitation?.timeout ?? 30) * 1000);
-  }, [clearTimer, closeOverlay, invitation, sendCustomSignal]);
+  }, [
+    clearTimer,
+    closeOverlay,
+    invitation,
+    sendCustomSignal,
+    signalRecvIDs,
+    writeCallRecordBySession,
+  ]);
 
   const tryInvite = useCallback(async () => {
-    const recvID = invitation?.inviteeUserIDList[0];
-    if (!isRecv && recvID) {
+    if (!isRecv && signalRecvIDs.length) {
       try {
-        await sendCustomSignal(recvID, CustomType.CallingInvite);
+        await sendCustomSignal(signalRecvIDs, CustomType.CallingInvite);
         checkTimeout();
       } catch (error) {
         feedbackToast({ msg: t("toast.inviteUserFailed"), error });
         closeOverlay();
       }
     }
-  }, [
-    checkTimeout,
-    closeOverlay,
-    invitation?.inviteeUserIDList,
-    isRecv,
-    sendCustomSignal,
-  ]);
+  }, [checkTimeout, closeOverlay, isRecv, sendCustomSignal, signalRecvIDs]);
 
   useEffect(() => {
     if (!isOverlayOpen) return;

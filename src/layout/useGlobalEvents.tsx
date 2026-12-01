@@ -9,6 +9,7 @@ import {
   GroupItem,
   GroupMemberItem,
   MessageItem,
+  MessageReadReceipt,
   RevokedInfo,
   SdkEventEnvelope,
   SdkResponse,
@@ -25,6 +26,7 @@ import {
 } from "@/pages/chat/queryChat/useHistoryMessageList";
 import { useConversationStore, useUserStore } from "@/store";
 import { useContactStore } from "@/store/contact";
+import { isCallRecordMessage } from "@/utils/callRecord";
 import { feedbackToast } from "@/utils/common";
 import { initStore } from "@/utils/imCommon";
 import { clearIMProfile, getIMToken, getIMUserID } from "@/utils/storage";
@@ -179,6 +181,7 @@ export function useGlobalEvent() {
     IMSDK.on(SdkEvent.OnSyncServerFailed, syncFailedHandler);
     // message
     IMSDK.on(SdkEvent.OnRecvNewMessages, newMessageHandler);
+    IMSDK.on(SdkEvent.OnRecvC2CReadReceipt, c2cReadReceiptHandler);
     IMSDK.on(SdkEvent.OnNewRecvMessageRevoked, revokedMessageHandler);
     // conversation
     IMSDK.on(SdkEvent.OnConversationChanged, conversationChnageHandler);
@@ -267,6 +270,15 @@ export function useGlobalEvent() {
     data.forEach((message) => handleNewMessage(message));
   };
 
+  // 单聊已读回执：对方标记已读后，服务端推回执，把对应消息标成已读
+  const c2cReadReceiptHandler = ({ data }: SdkEventEnvelope<MessageReadReceipt[]>) => {
+    data.forEach((receipt) => {
+      receipt.msgIDList?.forEach((clientMsgID) => {
+        updateOneMessage({ clientMsgID, isRead: true } as MessageItem);
+      });
+    });
+  };
+
   const revokedMessageHandler = ({ data }: SdkEventEnvelope<RevokedInfo>) => {
     updateOneMessage({
       clientMsgID: data.clientMsgID,
@@ -282,7 +294,14 @@ export function useGlobalEvent() {
   const handleNewMessage = (newServerMsg: MessageItem) => {
     if (newServerMsg.contentType === MessageType.CustomMessage) {
       if (!newServerMsg.customElem?.data) return;
-      const customData = JSON.parse(newServerMsg.customElem.data) as unknown;
+      let customData: unknown;
+      try {
+        customData = JSON.parse(newServerMsg.customElem.data) as unknown;
+      } catch {
+        // 非法 JSON 不能中断整批新消息的处理，否则后面的消息（含通话记录）都收不到
+        console.warn("[newMessage] 跳过非法 JSON 自定义消息", newServerMsg.clientMsgID);
+        customData = null;
+      }
       if (
         customData &&
         typeof customData === "object" &&
@@ -292,6 +311,13 @@ export function useGlobalEvent() {
         customData.customType <= CustomType.CallingHungup
       ) {
         return;
+      }
+      if (isCallRecordMessage(newServerMsg)) {
+        console.log("[callRecord] 接收方收到记录", {
+          sendID: newServerMsg.sendID,
+          sessionType: newServerMsg.sessionType,
+          data: newServerMsg.customElem.data,
+        });
       }
     }
 
@@ -455,6 +481,7 @@ export function useGlobalEvent() {
     IMSDK.off(SdkEvent.OnSyncServerFailed, syncFailedHandler);
     // message
     IMSDK.off(SdkEvent.OnRecvNewMessages, newMessageHandler);
+    IMSDK.off(SdkEvent.OnRecvC2CReadReceipt, c2cReadReceiptHandler);
     IMSDK.off(SdkEvent.OnNewRecvMessageRevoked, revokedMessageHandler);
     // conversation
     IMSDK.off(SdkEvent.OnConversationChanged, conversationChnageHandler);

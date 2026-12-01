@@ -1,16 +1,25 @@
-import { MessageItem as MessageItemType, MessageType } from "@openim/wasm-client-sdk";
+import {
+  MessageItem as MessageItemType,
+  MessageStatus,
+  MessageType,
+} from "@openim/wasm-client-sdk";
 import clsx from "clsx";
+import { t } from "i18next";
 import { FC, memo, useRef } from "react";
 
 import OIMAvatar from "@/components/OIMAvatar";
 import { formatMessageTime } from "@/utils/imCommon";
 
+import CallRecordRender from "./CallRecordRender";
+import CardMessageRender from "./CardMessageRender";
 import CatchMessageRender from "./CatchMsgRenderer";
+import FileMessageRender from "./FileMessageRender";
 import MediaMessageRender from "./MediaMessageRender";
 import styles from "./message-item.module.scss";
 import MessageItemErrorBoundary from "./MessageItemErrorBoundary";
 import MessageSuffix from "./MessageSuffix";
 import TextMessageRender from "./TextMessageRender";
+import VideoMessageRender from "./VideoMessageRender";
 
 export interface IMessageItemProps {
   message: MessageItemType;
@@ -23,6 +32,10 @@ export interface IMessageItemProps {
 const components: Record<number, FC<IMessageItemProps>> = {
   [MessageType.TextMessage]: TextMessageRender,
   [MessageType.PictureMessage]: MediaMessageRender,
+  [MessageType.VideoMessage]: VideoMessageRender,
+  [MessageType.FileMessage]: FileMessageRender,
+  [MessageType.CardMessage]: CardMessageRender,
+  [MessageType.CustomMessage]: CallRecordRender,
 };
 
 const MessageItem: FC<IMessageItemProps> = ({
@@ -84,6 +97,19 @@ const MessageItem: FC<IMessageItemProps> = ({
                 conversationID={conversationID}
               />
             </div>
+
+            {isSender &&
+              message.status !== MessageStatus.Sending &&
+              message.status !== MessageStatus.Failed && (
+                <div
+                  className={clsx(
+                    styles["read-status"],
+                    !message.isRead && styles["read-status-unread"],
+                  )}
+                >
+                  {message.isRead ? t("placeholder.isRead") : t("placeholder.unread")}
+                </div>
+              )}
           </div>
         </div>
       </div>

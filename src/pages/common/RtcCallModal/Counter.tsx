@@ -12,6 +12,7 @@ import { secondsToMS } from "@/utils/common";
 
 export type CounterHandle = {
   getTimeStr: () => string;
+  getTimeSec: () => number;
 };
 const Counter: ForwardRefRenderFunction<
   CounterHandle,
@@ -42,6 +43,7 @@ const Counter: ForwardRefRenderFunction<
 
   useImperativeHandle(ref, () => ({
     getTimeStr: () => secondsToMS(count),
+    getTimeSec: () => count,
   }));
 
   return (
