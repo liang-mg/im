@@ -20,6 +20,7 @@ import MessageItemErrorBoundary from "./MessageItemErrorBoundary";
 import MessageSuffix from "./MessageSuffix";
 import TextMessageRender from "./TextMessageRender";
 import VideoMessageRender from "./VideoMessageRender";
+import VoiceMessageRender from "./VoiceMessageRender";
 
 export interface IMessageItemProps {
   message: MessageItemType;
@@ -32,6 +33,7 @@ export interface IMessageItemProps {
 const components: Record<number, FC<IMessageItemProps>> = {
   [MessageType.TextMessage]: TextMessageRender,
   [MessageType.PictureMessage]: MediaMessageRender,
+  [MessageType.VoiceMessage]: VoiceMessageRender,
   [MessageType.VideoMessage]: VideoMessageRender,
   [MessageType.FileMessage]: FileMessageRender,
   [MessageType.CardMessage]: CardMessageRender,

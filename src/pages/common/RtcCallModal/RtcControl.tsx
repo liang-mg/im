@@ -78,6 +78,9 @@ export const RtcControl = ({
   const room = useRoomContext();
   const localParticipantState = useLocalParticipant();
   const counterRef = useRef<CounterHandle>(null);
+  // 对方"断开"后延迟确认挂断：跨洋网络抖动会让远端被临时判定为离开，
+  // 若期间对方重连回来则取消挂断，避免接通后几秒就误挂。
+  const pendingHangupTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const inviterUserID = invitation.inviterUserID;
   const inviteeUserID = invitation.inviteeUserIDList[0];
@@ -145,10 +148,31 @@ export const RtcControl = ({
       void latestWriteCallRecord.current("beCanceled");
       closeOverlay();
     };
+    const cancelPendingHangup = () => {
+      clearTimeout(pendingHangupTimer.current);
+      pendingHangupTimer.current = undefined;
+    };
+
     const participantDisconnectedHandler = (remoteParticipant: RemoteParticipant) => {
       const identity = remoteParticipant.identity;
+      if (identity !== inviterUserID && identity !== inviteeUserID) return;
+      // 延迟确认：期间对方若重连回来，会触发 ParticipantConnected 取消挂断。
+      cancelPendingHangup();
+      pendingHangupTimer.current = setTimeout(() => {
+        pendingHangupTimer.current = undefined;
+        const stillInRoom = Array.from(room.remoteParticipants.values()).some(
+          (participant) => participant.identity === identity,
+        );
+        if (!stillInRoom) {
+          room.disconnect();
+        }
+      }, 6000);
+    };
+
+    const participantConnectedHandler = (remoteParticipant: RemoteParticipant) => {
+      const identity = remoteParticipant.identity;
       if (identity === inviterUserID || identity === inviteeUserID) {
-        room.disconnect();
+        cancelPendingHangup();
       }
     };
 
@@ -184,9 +208,13 @@ export const RtcControl = ({
 
     IMSDK.on(SdkEvent.OnRecvNewMessages, newMessageHandler);
     room.on(RoomEvent.ParticipantDisconnected, participantDisconnectedHandler);
+    room.on(RoomEvent.ParticipantConnected, participantConnectedHandler);
     return () => {
       IMSDK.off(SdkEvent.OnRecvNewMessages, newMessageHandler);
       room.off(RoomEvent.ParticipantDisconnected, participantDisconnectedHandler);
+      room.off(RoomEvent.ParticipantConnected, participantConnectedHandler);
+      clearTimeout(pendingHangupTimer.current);
+      pendingHangupTimer.current = undefined;
     };
   }, [
     closeOverlay,

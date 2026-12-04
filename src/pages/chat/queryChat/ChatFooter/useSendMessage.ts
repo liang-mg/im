@@ -1,13 +1,15 @@
 import {
   MessageItem,
   MessageStatus,
+  OfflinePush,
   SendMessageParams as SdkSendMessageParams,
 } from "@openim/wasm-client-sdk";
 import { useCallback } from "react";
 
 import { IMSDK } from "@/layout/MainContentWrap";
-import { useConversationStore } from "@/store";
+import { useConversationStore, useUserStore } from "@/store";
 import { emit } from "@/utils/events";
+import { getConversationContent, getConversationIDByMsg } from "@/utils/imCommon";
 
 import { pushNewMessage, updateOneMessage } from "../useHistoryMessageList";
 
@@ -34,10 +36,24 @@ export function useSendMessage() {
         emit("CHAT_LIST_SCROLL_TO_BOTTOM");
       }
 
+      // 服务端 shouldPushOffline() 依赖消息里的 IsOfflinePush 开关，
+      // 该开关由 SDK 在 sendMessage 传入 offlinePushInfo 时自动设置。
+      // 手机端一直传了，web 端之前没传，导致 web 发出的消息永远不触发离线推送。
+      const selfInfo = useUserStore.getState().selfInfo;
+      const conversationID = getConversationIDByMsg(message);
+      const offlinePushInfo: OfflinePush = {
+        title: selfInfo?.nickname || selfInfo?.userID || "",
+        desc: getConversationContent(message),
+        ex: conversationID ? JSON.stringify({ conversationID }) : "",
+        iOSPushSound: "default",
+        iOSBadgeCount: true,
+      };
+
       const options = {
         recvID: recvID ?? currentConversation?.userID ?? "",
         groupID: groupID ?? currentConversation?.groupID ?? "",
         message,
+        offlinePushInfo,
       };
 
       try {

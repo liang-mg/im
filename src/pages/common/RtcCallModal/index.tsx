@@ -43,6 +43,7 @@ const RtcCallModal: ForwardRefRenderFunction<
   const selfID = useUserStore((state) => state.selfInfo.userID);
   const { isOverlayOpen, closeOverlay } = useOverlayVisible(ref);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const disconnectTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const isRecv = selfID !== invitation?.inviterUserID;
   const isGroupCall =
@@ -87,8 +88,19 @@ const RtcCallModal: ForwardRefRenderFunction<
 
   const closeOverlayAndClearTimer = useCallback(() => {
     clearTimer();
+    clearTimeout(disconnectTimer.current);
     closeOverlay();
   }, [clearTimer, closeOverlay]);
+
+  /** 网络抖动导致的临时断开延迟关闭，期间若重连成功（onConnected）则取消 */
+  const handleDisconnected = useCallback(() => {
+    clearTimeout(disconnectTimer.current);
+    disconnectTimer.current = setTimeout(() => {
+      closeOverlayAndClearTimer();
+      setIsConnected(false);
+      setConnect(false);
+    }, 3000);
+  }, [closeOverlayAndClearTimer]);
 
   const sendCustomSignal = useCallback(
     async (recvID: string | string[], customType: CustomType) => {
@@ -195,12 +207,11 @@ const RtcCallModal: ForwardRefRenderFunction<
                 backupCodec: { codec: "vp8" },
               },
             }}
-            onConnected={() => setIsConnected(true)}
-            onDisconnected={() => {
-              closeOverlayAndClearTimer();
-              setIsConnected(false);
-              setConnect(false);
+            onConnected={() => {
+              clearTimeout(disconnectTimer.current);
+              setIsConnected(true);
             }}
+            onDisconnected={handleDisconnected}
           >
             <RtcLayout
               connect={connect}
