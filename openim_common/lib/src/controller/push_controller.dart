@@ -27,7 +27,7 @@ const appSecret = 'your-app-secret';
 /// 推送时的 audience 用的是 `alias`，值就是 OpenIM 的 userID，
 /// 所以客户端登录成功后必须 `setAlias(userID)`，否则服务端推不到这台设备。
 class PushController extends GetxService {
-  PushType pushType = PushType.JPUSH;
+  PushType pushType = PushType.FCM;
 
   /// 点击通知后要打开的会话。导航能力在 app 层（lib），
   /// 这里只抛回调，避免 openim_common 反向依赖主工程。

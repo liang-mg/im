@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "xxx",
-    "project_id": "xxx",
-    "storage_bucket": "xxx"
+    "project_number": "335651560412",
+    "project_id": "xgim-639b3",
+    "storage_bucket": "xgim-639b3.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "xxx",
+        "mobilesdk_app_id": "1:335651560412:android:ee6edbc94471a7c4358d19",
         "android_client_info": {
-          "package_name": "io.openim.flutter.demo"
+          "package_name": "com.xgim.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "xxx"
+          "current_key": "AIzaSyBp3OYH2BhA_ie_oq4YE7HnbwTUhSFmrxY"
         }
       ],
       "services": {

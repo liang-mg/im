@@ -37,11 +37,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCw-ohvxFisvm3Yrb4kCzPBuL0YfZkzI9Q',
-    appId: '1:299075855003:android:292449dc34ad498109dc3e',
-    messagingSenderId: '299075855003',
-    projectId: 'im-fer-c3347',
-    storageBucket: 'im-fer-c3347.firebasestorage.app',
+    apiKey: 'AIzaSyBp3OYH2BhA_ie_oq4YE7HnbwTUhSFmrxY',
+    appId: '1:335651560412:android:ee6edbc94471a7c4358d19',
+    messagingSenderId: '335651560412',
+    projectId: 'xgim-639b3',
+    storageBucket: 'xgim-639b3.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
