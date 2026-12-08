@@ -1,0 +1,13 @@
+{
+  "app": "Talk",
+  "package": "com.talk.app",
+  "version": "3.8.3",
+  "build": 235,
+  "file": "download/Talk-3.8.3-235.apk",
+  "size": 169706650,
+  "sha256": "5d4eb00b40ac643a5d49a23f6735c63b666aaeaf52618aaf25c5a91bf8549add",
+  "minSdk": 23,
+  "targetSdk": 33,
+  "abis": ["arm64-v8a", "x86_64"],
+  "builtAt": "2026-12-09T00:29:39+08:00"
+}

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Talk 下载</title>
+<meta name="description" content="Talk Android 客户端下载">
+<link rel="icon" href="assets/icon-192.png">
+<style>
+  :root {
+    --fg: #111;
+    --muted: #8a8a8e;
+    --line: #e8e8ea;
+    --bg: #fff;
+    --accent: #0a84ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #f5f5f7;
+      --muted: #8e8e93;
+      --line: #2c2c2e;
+      --bg: #000;
+      --accent: #0a84ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  body {
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px calc(32px + env(safe-area-inset-bottom));
+  }
+  main {
+    width: 100%;
+    max-width: 340px;
+    text-align: center;
+  }
+  .icon {
+    width: 84px;
+    height: 84px;
+    border-radius: 19px;
+    display: block;
+    margin: 0 auto 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 6px 20px rgba(0,0,0,.06);
+  }
+  h1 {
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin: 0 0 6px;
+  }
+  .sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0 0 28px;
+  }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 15px 20px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  .btn:active { opacity: .82; transform: scale(.99); }
+  .meta {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .meta span { white-space: nowrap; }
+  .qr {
+    margin: 34px auto 0;
+    padding-top: 30px;
+    border-top: 1px solid var(--line);
+  }
+  .qr canvas {
+    /* 位图尺寸由脚本按设备像素比设置，这里只约束显示尺寸 */
+    display: block;
+    margin: 0 auto 12px;
+    border-radius: 8px;
+  }
+  footer {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 30px;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" src="assets/icon-192.png" alt="Talk">
+  <h1>Talk</h1>
+  <p class="sub">Android 客户端 · v3.8.3</p>
+
+  <!-- 主下载按钮：默认从浏览器打开时可用 -->
+  <a class="btn" id="download" href="https://github.com/liang-mg/im/releases/download/apk-3.8.3-235/Talk-3.8.3-235.apk">下载安装包</a>
+
+  <div class="meta">
+    <span>161.8 MB</span>
+    <span>Android 6.0+</span>
+    <span>v3.8.3 (235)</span>
+  </div>
+
+  <footer>安装前请在系统设置中允许安装未知来源应用</footer>
+</main>
+
+<script>
+(function () {
+  // 微信内置浏览器无法直接下载 APK，给出明确提示
+  var ua = navigator.userAgent || '';
+  var isWeChat = /MicroMessenger/i.test(ua);
+
+  if (isWeChat) {
+    var btn = document.getElementById('download');
+    btn.removeAttribute('href');
+    btn.textContent = '请在浏览器中打开';
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      alert('微信内无法直接下载安装包。\n\n请点击右上角「···」，选择「在浏览器中打开」，再点击下载。');
+    });
+  }
+})();
+</script>
+</body>
+</html>
