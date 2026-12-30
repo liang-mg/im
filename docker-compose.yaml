@@ -337,7 +337,10 @@ services:
     network_mode: host
 
   openim-server:
-    image: ${OPENIM_SERVER_IMAGE}
+    build:
+      context: ./open-im-server
+      dockerfile: Dockerfile.local
+    image: openim-server:local-build
     container_name: openim-server
     init: true
     ports:
@@ -378,9 +381,15 @@ services:
       - minio
     networks:
       - openim
+    volumes:
+      - ./config/openim-push.yml:/openim-server/config/openim-push.yml
+      - ./config/fcm-service-account.json:/openim-server/config/fcm-service-account.json:ro
 
   openim-chat:
-    image: ${OPENIM_CHAT_IMAGE}
+    build:
+      context: ./chat
+      dockerfile: Dockerfile.local
+    image: openim-chat:local-build
     container_name: openim-chat
     init: true
     healthcheck:
@@ -418,5 +427,38 @@ services:
         condition: service_started
       openim-server:
         condition: service_healthy
+    networks:
+      - openim
+
+  # ============================================================
+  # LiveKit —— 语音/视频通话的 WebRTC 媒体服务器
+  # ------------------------------------------------------------
+  # 关键：下面的 key/secret 必须与 chat/config/chat-rpc-chat.yml
+  #       里 liveKit 段的 key/secret 完全一致，否则 chat 签发的
+  #       token 会被 LiveKit 拒绝（进房失败）。
+  # chat 里配的 url 是 ws://127.0.0.1:7880，由前端直连，
+  #       所以这里必须把 7880 映射到宿主机。
+  # 公网部署时：改 chat yml 的 url 为你的域名/IP，并把
+  #       use_external_ip 改为 true 或设置 node_ip 为公网 IP。
+  # ============================================================
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    container_name: livekit
+    restart: always
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+        keys:
+          APIGPW3gnFTzqHH: 23ztfSqsfQ8hKkHzHTl3Z4bvaxro0snjk5jwbp5p6Q3
+    ports:
+      - "7880:7880"                          # 信令 WebSocket（前端直连）
+      - "7881:7881"                          # ICE over TCP 备用
+      - "50000-50100:50000-50100/udp"        # WebRTC 媒体流
     networks:
       - openim
